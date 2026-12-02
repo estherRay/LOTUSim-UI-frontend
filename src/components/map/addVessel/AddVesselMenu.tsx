@@ -243,7 +243,17 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
   const handleModelChange = (model: string) => {
     // default the vessel name to the model name, unless the user has typed their own name
     const nameIsAuto = draft.name.trim() === '' || draft.name === draft.model;
-    setDraft((prev) => ({ ...prev, model, ...(nameIsAuto && { name: model }) }));
+    setDraft((prev) => {
+      const rendererIsAuto = 
+        !!prev.renderInterface &&
+        (prev.renderInterface.rendererType === '' || prev.renderInterface.rendererType === prev.model);
+      return {
+        ...prev,
+        model,
+        ...(nameIsAuto && { name: model }),
+        ...(rendererIsAuto && { renderInterface: { ...prev.renderInterface!, rendererType: model } }),
+      };
+    });
     setFormErrors((prev) => ({
       ...prev,
       ...(model && { model: undefined }),
@@ -361,7 +371,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
     <Dialog
       open={open}
       onClose={onClose}
-      maxWidth="md"
+      maxWidth="xl"
       fullWidth
       keepMounted
       sx={{ '& .MuiDialog-paper': { height: 'calc(100% - 64px)' } }}>
@@ -403,45 +413,51 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
         <Typography variant="h6" fontWeight="bold" mt={1} mb={1}>
           Lotusim Plugin Params
         </Typography>
-        <FormGroup>
-          <VesselRenderingSection
-            enabled={!!draft.renderInterface?.enabled}
-            onToggle={(checked) =>
-              setDraft((prev) => ({
-                ...prev,
-                renderInterface: checked
-                  ? { enabled: true, rendererType: prev.renderInterface?.rendererType ?? '', publishRender: prev.renderInterface?.publishRender ?? false }
-                  : prev.renderInterface ? { ...prev.renderInterface, enabled: false } : undefined,
-              }))
-            }
-            rendererType={draft.renderInterface?.rendererType ?? ''}
-            onRendererTypeChange={(v) =>
-              setDraft((prev) => ({ ...prev, renderInterface: { ...prev.renderInterface!, rendererType: v } }))
-            }
-            publishRender={draft.renderInterface?.publishRender ?? false}
-            onPublishRenderChange={(v) =>
-              setDraft((prev) => ({ ...prev, renderInterface: { ...prev.renderInterface!, publishRender: v } }))
-            }
-          />
-          <VesselPhysicsSection
-            enabled={!!draft.physicsInterface}
-            onToggle={handlePhysicsToggle}
-            modes={physicsModes}
-            onModeChange={handleModeChange}
-            config={physicsConfig}
-            onConfigChange={handlePhysicsConfigChange}
-            initState={initState}
-            onInitStateChange={handleInitStateChange}
-            initStateOptions={initStateOptions}
-          />
-          <VesselWaypointSection
-            state={draft.waypointInterface}
-            onChange={(patch) =>
-              setDraft((prev) => ({ ...prev, waypointInterface: { ...prev.waypointInterface!, ...patch } }))
-            }
-            onToggle={handleWaypointToggle}
-            onEnterPickMode={onEnterWaypointPickMode}
-          />
+        <FormGroup row sx={{ flexWrap: 'nowrap', gap: 2, alignItems: 'flex-start' }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <VesselRenderingSection
+              enabled={!!draft.renderInterface?.enabled}
+              onToggle={(checked) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  renderInterface: checked
+                    ? { enabled: true, rendererType: prev.renderInterface?.rendererType || prev.model, publishRender: prev.renderInterface?.publishRender ?? true }
+                    : prev.renderInterface ? { ...prev.renderInterface, enabled: false } : undefined,
+                }))
+              }
+              rendererType={draft.renderInterface?.rendererType ?? ''}
+              onRendererTypeChange={(v) =>
+                setDraft((prev) => ({ ...prev, renderInterface: { ...prev.renderInterface!, rendererType: v } }))
+              }
+              publishRender={draft.renderInterface?.publishRender ?? false}
+              onPublishRenderChange={(v) =>
+                setDraft((prev) => ({ ...prev, renderInterface: { ...prev.renderInterface!, publishRender: v } }))
+              }
+            />
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <VesselPhysicsSection
+              enabled={!!draft.physicsInterface}
+              onToggle={handlePhysicsToggle}
+              modes={physicsModes}
+              onModeChange={handleModeChange}
+              config={physicsConfig}
+              onConfigChange={handlePhysicsConfigChange}
+              initState={initState}
+              onInitStateChange={handleInitStateChange}
+              initStateOptions={initStateOptions}
+            />
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <VesselWaypointSection
+              state={draft.waypointInterface}
+              onChange={(patch) =>
+                setDraft((prev) => ({ ...prev, waypointInterface: { ...prev.waypointInterface!, ...patch } }))
+              }
+              onToggle={handleWaypointToggle}
+              onEnterPickMode={onEnterWaypointPickMode}
+            />
+          </Box>
         </FormGroup>
 
         <Box display="flex" gap={2} mt={4}>

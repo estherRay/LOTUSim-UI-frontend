@@ -37,7 +37,7 @@ export const VesselRenderingSection: React.FC<VesselRenderingSectionProps> = ({
     {enabled && (
       <>
         <TextField
-          label="Model name in Renderer"
+          label="Same model name as in Renderer"
           value={rendererType}
           onChange={(e) => onRendererTypeChange(e.target.value)}
           fullWidth
