@@ -111,6 +111,7 @@ export const VesselPhysicsSection: React.FC<VesselPhysicsSectionProps> = ({
         <FormControl fullWidth sx={{ mt: 2 }}>
           <InputLabel>Initial State</InputLabel>
           <Select
+            label="Initial State"
             value={initState}
             onChange={(e: SelectChangeEvent<string>) => onInitStateChange(e.target.value)}
           >
