@@ -35,34 +35,59 @@ interface CreateScenarioDialogProps {
   onCreate: (params: ScenarioCreateParams) => void;
 }
 
-const EMPTY: ScenarioCreateParams = {
-  name: '',
-  description: '',
-  author: '',
-  timeOfDay: '',
-  date: '',
-  latitude: '',
-  longitude: '',
+const DEFAULT_LATITUDE = '1.2421';
+const DEFAULT_LONGITUDE = '103.7198';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+const getDefaults = (): ScenarioCreateParams => {
+  const now = new Date();
+  return {
+    name: '',
+    description: '',
+    author: '',
+    date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`, // YYYY-MM-DD
+    timeOfDay: `${pad(now.getHours())}:${pad(now.getMinutes())}`, // HH:mm
+    latitude: DEFAULT_LATITUDE,
+    longitude: DEFAULT_LONGITUDE,
+  };
 };
+
+// const EMPTY: ScenarioCreateParams = {
+//   name: '',
+//   description: '',
+//   author: '',
+//   timeOfDay: '',
+//   date: '',
+//   latitude: '',
+//   longitude: '',
+// };
 
 export const CreateScenarioDialog: React.FC<CreateScenarioDialogProps> = ({
   open,
   onClose,
   onCreate,
 }) => {
-  const [fields, setFields] = React.useState<ScenarioCreateParams>(EMPTY);
+  const [fields, setFields] = React.useState<ScenarioCreateParams>(getDefaults());
+
+  //refresh the defaults so the date/time are current
+  React.useEffect(() => {
+    if (open) {
+      setFields(getDefaults());
+    }
+  }, [open]);
 
   const set = (key: keyof ScenarioCreateParams) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setFields((prev) => ({ ...prev, [key]: e.target.value }));
 
   const handleClose = () => {
-    setFields(EMPTY);
+    setFields(getDefaults());
     onClose();
   };
 
   const handleSubmit = () => {
     onCreate(fields);
-    setFields(EMPTY);
+    setFields(getDefaults());
   };
 
   return (
