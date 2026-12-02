@@ -49,6 +49,23 @@ type AgentDraft = {
   waypointInterface?: WaypointFollowerInterface;
 };
 
+type PositionField = keyof GeoPoint | 'heading';
+type PositionText = Record<PositionField, string>;
+const POSITION_FIELDS: PositionField[] = ['latitude', 'longitude', 'altitude', 'heading'];
+
+const MAX_DECIMALS = 4;
+const NUMBER_INPUT_RE = /^-?\d*\.?\d*$/; //to validate input
+
+const roundToMaxDecimals = (n: number) => Number(n.toFixed(MAX_DECIMALS));
+
+const toNumber = (text: string) => {
+  const n = parseFloat(text);
+  return isNaN(n) ? 0 : n;
+};
+
+const NAME_TAKEN_MESSAGE = 'Vessel name already taken, choose something else';
+const normalizeName = (name: string) => name.trim().toLowerCase();
+
 const InputField = ({
   label,
   value,
@@ -91,7 +108,7 @@ const SelectField = ({
 }) => (
   <FormControl fullWidth sx={{ mb: 2 }} error={error}>
     <InputLabel>{label}</InputLabel>
-    <Select value={value} onChange={onChange}>
+    <Select label={label} value={value} onChange={onChange}>
       <MenuItem value="">
         <em>None</em>
       </MenuItem>
@@ -109,26 +126,19 @@ const PositionFields = ({
   position,
   onChange,
 }: {
-  position: VesselPosition;
-  onChange: (e: React.ChangeEvent<HTMLInputElement>, field: keyof GeoPoint | 'heading') => void;
+  position: PositionText;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>, field: PositionField) => void;
 }) => (
   <Grid container spacing={2}>
-    {(['latitude', 'longitude', 'altitude'] as Array<keyof GeoPoint>).map((field) => (
-      <Grid key={field} size={{ xs: 12, md: 6 }}>
+    {POSITION_FIELDS.map((field) => (
+      <Grid key={field} size={{ xs: 6, sm: 3 }}>
         <InputField
           label={field.charAt(0).toUpperCase() + field.slice(1)}
-          value={position.geoPoint?.[field] ?? 0}
+          value={position[field] ?? 0}
           onChange={(e) => onChange(e, field)}
         />
       </Grid>
     ))}
-    <Grid size={{ xs: 12, md: 6 }}>
-      <InputField
-        label="Heading"
-        value={position.heading ?? 0}
-        onChange={(e) => onChange(e, 'heading')}
-      />
-    </Grid>
   </Grid>
 );
 
@@ -139,6 +149,7 @@ interface AddVesselMenuProps {
   clickedLatLng: { lat: number; lng: number } | null;
   initialHeading?: number;
   initialAgent?: Agent;
+  existingNames?: string[];
   onEnterWaypointPickMode?: (
     initialWaypoints: { lat: number; lng: number }[],
     loop: boolean,
@@ -153,22 +164,35 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
   clickedLatLng,
   initialHeading = 0,
   initialAgent,
+  existingNames = [],
   onEnterWaypointPickMode,
 }) => {
   const [formErrors, setFormErrors] = useState<{ model?: string; vesselName?: string }>({});
   const [modelList, setModelList] = useState<string[]>([]);
+
+  const initialPosition: GeoPoint = initialAgent?.position ?? {
+    latitude: clickedLatLng ? roundToMaxDecimals(clickedLatLng.lat) : 0,
+    longitude: clickedLatLng ? roundToMaxDecimals(clickedLatLng.lng) : 0,
+    altitude: 0,
+  };
+
+  const initialHeadingValue = initialAgent?.heading ?? initialHeading;
+
   const [draft, setDraft] = useState<AgentDraft>(() => ({
     name: initialAgent?.name ?? '',
     model: initialAgent?.model ?? '',
-    position: initialAgent?.position ?? {
-      latitude: clickedLatLng?.lat ?? 0,
-      longitude: clickedLatLng?.lng ?? 0,
-      altitude: 0,
-    },
-    heading: initialAgent?.heading ?? initialHeading,
+    position: initialPosition,
+    heading: initialHeadingValue,
     physicsInterface: initialAgent?.physicsInterface,
     renderInterface: initialAgent?.renderInterface,
-    waypointInterface: initialAgent?.waypointInterface ,
+    waypointInterface: initialAgent?.waypointInterface,
+  }));
+
+  const [positionText, setPositionText] = useState<PositionText>(() => ({
+    latitude: String(initialPosition.latitude ?? 0),
+    longitude: String(initialPosition.longitude ?? 0),
+    altitude: String(initialPosition.altitude ?? 0),
+    heading: String(initialHeadingValue ?? 0),
   }));
 
   useEffect(() => {
@@ -177,12 +201,12 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
       .catch((err) => console.error('Error fetching models:', err));
   }, []);
 
-  // Derived values for child components — computed from draft, not stored as state
-  const vesselPosition: VesselPosition = {
-    vesselName: draft.name,
-    geoPoint: draft.position,
-    heading: draft.heading,
-  };
+  // check name not taken
+  const takenNames = new Set(
+    existingNames.filter((n) => n !== initialAgent?.name).map(normalizeName)
+  );
+  const nameTaken = draft.name.trim() !== '' && takenNames.has(normalizeName(draft.name));
+  const nameError = formErrors.vesselName ?? (nameTaken ? NAME_TAKEN_MESSAGE : undefined);
 
   const physicsModes: PhysicsModes = {
     aerial: draft.physicsInterface?.domains.some((d) => d.domain === DomainType.Aerial) ?? false,
@@ -216,22 +240,26 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
   const toDomainType = (mode: PhysicsMode) =>
     DomainType[mode.charAt(0).toUpperCase() + mode.slice(1) as keyof typeof DomainType];
 
+  const handleModelChange = (model: string) => {
+    // default the vessel name to the model name, unless the user has typed their own name
+    const nameIsAuto = draft.name.trim() === '' || draft.name === draft.model;
+    setDraft((prev) => ({ ...prev, model, ...(nameIsAuto && { name: model }) }));
+    setFormErrors((prev) => ({
+      ...prev,
+      ...(model && { model: undefined }),
+      ...(nameIsAuto && model && { vesselName: undefined }),
+    }));
+  };
+
   const handlePositionChange = (
     e: React.ChangeEvent<HTMLInputElement>,
-    field: keyof GeoPoint | 'heading'
+    field: PositionField
   ) => {
     const input = e.target.value;
-    const partial = input === '' || input === '-' || input === '.' || input === '-.';
-    const num = parseFloat(input);
-    if (field === 'heading') {
-      if (partial) setDraft((prev) => ({ ...prev, heading: input as unknown as number }));
-      else if (!isNaN(num)) setDraft((prev) => ({ ...prev, heading: num }));
-    } else {
-      if (partial)
-        setDraft((prev) => ({ ...prev, position: { ...prev.position, [field]: input } }));
-      else if (!isNaN(num))
-        setDraft((prev) => ({ ...prev, position: { ...prev.position, [field]: num } }));
-    }
+    if (!NUMBER_INPUT_RE.test(input)) return;
+    const decimals = input.split('.')[1]?.length ?? 0; // decimals are rounded to MAX DECIMALS
+    const value = decimals > MAX_DECIMALS ? String(roundToMaxDecimals(parseFloat(input))) : input;
+    setPositionText((prev) => ({ ...prev, [field]: value }));
   };
 
   const handlePhysicsToggle = (checked: boolean) => {
@@ -314,12 +342,29 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
     if (!draft.name.trim()) errors.vesselName = 'Vessel name is required';
     if (Object.keys(errors).length > 0) { setFormErrors(errors); return; }
     setFormErrors({});
-    onAddVessel(new Agent(draft));
+    onAddVessel(
+      new Agent({
+        ...draft,
+        position: {
+          ...draft.position,
+          latitude: toNumber(positionText.latitude),
+          longitude: toNumber(positionText.longitude),
+          altitude: toNumber(positionText.altitude),
+        },
+        heading: toNumber(positionText.heading),
+      })
+    );
     onClose();
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth keepMounted>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth="md"
+      fullWidth
+      keepMounted
+      sx={{ '& .MuiDialog-paper': { height: 'calc(100% - 64px)' } }}>
       <DialogContent sx={{ overflowX: 'hidden', overflowY: 'auto' }}>
         <Typography variant="h6" fontWeight="bold" mb={1}>
           Vessel Info
@@ -329,10 +374,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
             <SelectField
               label="Model"
               value={draft.model}
-              onChange={(e) => {
-                setDraft((prev) => ({ ...prev, model: e.target.value }));
-                if (e.target.value) setFormErrors((prev) => ({ ...prev, model: undefined }));
-              }}
+              onChange={(e) => handleModelChange(e.target.value)}
               options={modelList}
               error={!!formErrors.model}
               helperText={formErrors.model}
@@ -347,18 +389,18 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
                 if (e.target.value.trim())
                   setFormErrors((prev) => ({ ...prev, vesselName: undefined }));
               }}
-              error={!!formErrors.vesselName}
-              helperText={formErrors.vesselName}
+              error={!!nameError}
+              helperText={nameError}
             />
           </Grid>
         </Grid>
 
-        <Typography variant="h6" fontWeight="bold" mt={2} mb={1}>
+        <Typography variant="h6" fontWeight="bold" mt={1} mb={1}>
           Position
         </Typography>
-        <PositionFields position={vesselPosition} onChange={handlePositionChange} />
+        <PositionFields position={positionText} onChange={handlePositionChange} />
 
-        <Typography variant="h6" fontWeight="bold" mt={3} mb={1}>
+        <Typography variant="h6" fontWeight="bold" mt={1} mb={1}>
           Lotusim Plugin Params
         </Typography>
         <FormGroup>
@@ -403,7 +445,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
         </FormGroup>
 
         <Box display="flex" gap={2} mt={4}>
-          <Button variant="contained" color="primary" onClick={handleAddVessel} sx={{ flex: 1 }}>
+          <Button variant="contained" color="primary" onClick={handleAddVessel} disabled={nameTaken} sx={{ flex: 1 }}>
             {initialAgent ? 'Save Changes' : 'Add Vessel'}
           </Button>
           <Button variant="outlined" color="secondary" onClick={onClose} sx={{ flex: 1 }}>
