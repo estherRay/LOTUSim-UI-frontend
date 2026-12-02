@@ -376,45 +376,52 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
       keepMounted
       sx={{ '& .MuiDialog-paper': { height: 'calc(100% - 64px)' } }}>
       <DialogContent sx={{ overflowX: 'hidden', overflowY: 'auto' }}>
-        <Typography variant="h6" fontWeight="bold" mb={1}>
-          Vessel Info
-        </Typography>
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <SelectField
-              label="Model"
-              value={draft.model}
-              onChange={(e) => handleModelChange(e.target.value)}
-              options={modelList}
-              error={!!formErrors.model}
-              helperText={formErrors.model}
-            />
+        <Grid container spacing={4}>
+          {/* Column 1: Vessel Info */}
+          <Grid size={{ xs: 12, md: 5 }}>
+            <Typography variant="h6" fontWeight="bold" mb={1}>
+              Vessel Info
+            </Typography>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, md: 6 }}>
+                <SelectField
+                  label="Model"
+                  value={draft.model}
+                  onChange={(e) => handleModelChange(e.target.value)}
+                  options={modelList}
+                  error={!!formErrors.model}
+                  helperText={formErrors.model}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, md: 6 }}>
+                <InputField
+                  label="Vessel Name"
+                  value={draft.name}
+                  onChange={(e) => {
+                    setDraft((prev) => ({ ...prev, name: e.target.value }));
+                    if (e.target.value.trim())
+                      setFormErrors((prev) => ({ ...prev, vesselName: undefined }));
+                  }}
+                  error={!!nameError}
+                  helperText={nameError}
+                />
+              </Grid>
+            </Grid>
           </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <InputField
-              label="Vessel Name"
-              value={draft.name}
-              onChange={(e) => {
-                setDraft((prev) => ({ ...prev, name: e.target.value }));
-                if (e.target.value.trim())
-                  setFormErrors((prev) => ({ ...prev, vesselName: undefined }));
-              }}
-              error={!!nameError}
-              helperText={nameError}
-            />
+          {/* Column 2: Position (wider) */}
+          <Grid size={{ xs: 12, md: 7 }}>
+            <Typography variant="h6" fontWeight="bold" mb={1}>
+              Position
+            </Typography>
+            <PositionFields position={positionText} onChange={handlePositionChange} />
           </Grid>
         </Grid>
-
-        <Typography variant="h6" fontWeight="bold" mt={1} mb={1}>
-          Position
-        </Typography>
-        <PositionFields position={positionText} onChange={handlePositionChange} />
 
         <Typography variant="h6" fontWeight="bold" mt={1} mb={1}>
           Lotusim Plugin Params
         </Typography>
         <FormGroup row sx={{ flexWrap: 'nowrap', gap: 2, alignItems: 'flex-start' }}>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ flex: 1.5, minWidth: 0 }}>
             <VesselRenderingSection
               enabled={!!draft.renderInterface?.enabled}
               onToggle={(checked) =>
@@ -435,7 +442,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
               }
             />
           </Box>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ flex: 2, minWidth: 0 }}>
             <VesselPhysicsSection
               enabled={!!draft.physicsInterface}
               onToggle={handlePhysicsToggle}
@@ -448,7 +455,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
               initStateOptions={initStateOptions}
             />
           </Box>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ flex: 2, minWidth: 0 }}>
             <VesselWaypointSection
               state={draft.waypointInterface}
               onChange={(patch) =>
