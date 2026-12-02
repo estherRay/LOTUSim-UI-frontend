@@ -95,6 +95,12 @@ const pickInitDomain = (enabled: DomainType[], altitude: number, current?: Domai
   return current && enabled.includes(current) ? current : enabled[0];
 };
 
+const WAYPOINT_DEFAULTS = {
+  linearAccelLimit: 0.5, // m/s²
+  angularAccelLimit: 0.1, // rad/s²
+  angularVelLimit: 0.3, // rad/s (about 17°/s)
+};
+
 const InputField = ({
   label,
   value,
@@ -329,9 +335,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
         ? prev.waypointInterface ?? {
             enabled: true,
             loop: true,
-            linearAccelLimit: 0,
-            angularAccelLimit: 0,
-            angularVelLimit: 0,
+            ...WAYPOINT_DEFAULTS,
             mode: '',
           }
         : undefined,
