@@ -23,7 +23,7 @@
  */
 
 import axios from 'axios';
-import { VesselPosition, MASCmd, Scenario, GeoPoint, Agent } from '../types';
+import { VesselPosition, MASCmd, Scenario, GeoPoint, Agent, SensorTypeDef, SensorSummary } from '../types';
 
 const DEFAULT_PORT = 5000;
 
@@ -464,5 +464,30 @@ export const stopScenario = async (instance: string): Promise<boolean> => {
     console.error(`Error stopping scenario on instance '${instance}':`, error);
     const detail = error instanceof Error ? error.message : 'Unknown error';
     throw new Error(`Failed to stop scenario: ${detail}`);
+  }
+};
+
+export const listSensorCatalog = async (): Promise<SensorTypeDef[]> => {
+  try {
+    const response = await axios.get<{ sensors: SensorTypeDef[] }>(
+      `http://${currentIp}:${currentPort}/sensors/catalog`
+    );
+    return response.data.sensors;
+  } catch (error) {
+    console.error('Error fetching sensor catalog:', error);
+    return [];
+  }
+};
+
+/** sensors already defined in the model's SDF. Returns null on error so callers keep their state */
+export const listModelSensors = async (modelName: string): Promise<SensorSummary[] | null> => {
+  try {
+    const response = await axios.get<{ sensors: SensorSummary[] }>(
+      `http://${currentIp}:${currentPort}/model/${encodeURIComponent(modelName)}/sensors`
+    );
+    return response.data.sensors;
+  } catch (error) {
+    console.error(`Error fetching sensors of model '${modelName}':`, error);
+    return null;
   }
 };

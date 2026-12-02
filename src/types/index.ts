@@ -19,6 +19,8 @@
  *
  */
 
+import { buildSensorsXml } from './sensorsXml';
+
 export interface GeoPoint {
   latitude: number;
   longitude: number;
@@ -28,6 +30,7 @@ export interface GeoPoint {
 export interface SensorSummary {
   name: string;
   type: string;
+  details?: Record<string, string>;
 }
 
 export interface PowerProviderStatus {
@@ -172,6 +175,36 @@ export interface WaypointFollowerInterface {
   circle?: { radius: number };
 }
 
+export interface DraftBattery {
+  name: string;
+  type: 'simple_battery';
+  fromModel?: false;
+  capacityAh: number;
+  initialSoc: number;
+  voltageMin: number;
+  voltageNominal: number;
+}
+
+export interface DraftGenerator {
+  name: string;
+  type: 'simple_generator' | 'rpm_generator';
+  fromModel?: false;
+  fuelType: string;
+  fuelCapacity: number;
+  fuelLevelStart: number;
+  ratedOutputW: number;
+  efficiency: number;
+  voltageNominal: number;
+  ratedRpm?: number;
+}
+
+export interface ModelPowerProvider {
+  name: string;
+  type: 'simple_battery' | 'simple_generator' | 'rpm_generator';
+  fromModel: true;
+  details?: Record<string, string | number>;
+}
+
 export class Agent {
   name: string;
   model: string;
@@ -180,6 +213,8 @@ export class Agent {
   physicsInterface?: PhysicsInterface;
   renderInterface?: RenderInterface;
   waypointInterface?: WaypointFollowerInterface;
+  sensors?: VesselSensor[];
+  powerProviders?: VesselPowerProvider[];
 
   constructor(data: {
     name: string;
@@ -189,6 +224,8 @@ export class Agent {
     physicsInterface?: PhysicsInterface;
     renderInterface?: RenderInterface;
     waypointInterface?: WaypointFollowerInterface;
+    sensors?: VesselSensor[];
+    powerProviders?: VesselPowerProvider[];
   }) {
     this.name = data.name;
     this.model = data.model;
@@ -197,6 +234,7 @@ export class Agent {
     this.physicsInterface = data.physicsInterface;
     this.renderInterface = data.renderInterface;
     this.waypointInterface = data.waypointInterface;
+    this.sensors = data.sensors;
   }
 
   static from(data: {
@@ -207,6 +245,8 @@ export class Agent {
     physicsInterface?: PhysicsInterface;
     renderInterface?: RenderInterface;
     waypointInterface?: WaypointFollowerInterface;
+    sensors?: VesselSensor[];
+    powerProviders?: VesselPowerProvider[];
   }): Agent {
     return new Agent(data);
   }
@@ -274,8 +314,9 @@ export class Agent {
         ${follower}
       </waypoint_follower>`;
     }
+    const sensorsPart = buildSensorsXml(this.sensors);
 
-    return `<lotus_param>${renderPart}${physicsPart}${waypointPart}</lotus_param>`
+    return `<lotus_param>${renderPart}${physicsPart}${waypointPart}${sensorsPart}</lotus_param>`
       .replace(/[\n\r\t]/g, '')
       .replace(/\s{2,}/g, ' ')
       .replace(/>\s+</g, '><')
@@ -295,4 +336,29 @@ export interface Scenario {
   timeOfDay: string;
   date: string;
   referencePosition: GeoPoint;
+}
+
+export interface SensorNoise { mean: number; stddev: number }
+
+export interface VesselSensor {
+  name: string;
+  type: string;
+  isOn?: boolean;
+  updateRate?: number;
+  pose?: number[]; // x y z roll pitch yaw
+  noise?: Record<string, SensorNoise>;
+  params?: Record<string, number>;
+}
+
+export interface SensorParamDef { key: string; label: string; unit?: string; default: number }
+export interface SensorNoiseGroupDef { key: string; label: string; mean: number; stddev: number }
+export interface SensorTypeDef {
+  type: string; label: string; defaultUpdateRate: number;
+  params: SensorParamDef[]; noise?: SensorNoiseGroupDef[];
+}
+
+export interface VesselPowerProvider {
+  name: string;
+  type: string;
+  params?: Record<string, number>;
 }

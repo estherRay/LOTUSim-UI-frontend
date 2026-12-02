@@ -27,6 +27,12 @@ import { IconButton } from '@mui/material';
 import Grid from '@mui/material/Grid2';
 import { WaypointFollowerState } from './generateLotusParamXML';
 
+export const WAYPOINT_DEFAULTS = {
+  linearAccelLimit: 0.5, // m/s²
+  angularAccelLimit: 0.1, // rad/s²
+  angularVelLimit: 0.3, // rad/s (about 17°/s)
+};
+
 interface VesselWaypointSectionProps {
   state: WaypointFollowerState | undefined;
   onChange: (patch: Partial<WaypointFollowerState>) => void;
@@ -65,50 +71,97 @@ export const VesselWaypointSection: React.FC<VesselWaypointSectionProps> = ({
           sx={{ mt: 2 }}
         />
 
-        <TextField
-          type="number"
-          label="Linear Acceleration Limit (m/s²)"
-          value={state.linearAccelLimit}
-          onChange={(e) => onChange({ linearAccelLimit: parseFloat(e.target.value) || 0 })}
-          fullWidth
-          sx={{ mt: 2 }}
-        />
-        <TextField
-          type="number"
-          label="Angular Acceleration Limit (rad/s²)"
-          value={state.angularAccelLimit}
-          onChange={(e) => onChange({ angularAccelLimit: parseFloat(e.target.value) || 0 })}
-          fullWidth
-          sx={{ mt: 2 }}
-        />
-        <TextField
-          type="number"
-          label="Angular Velocity Limit (rad/s)"
-          value={state.angularVelLimit}
-          onChange={(e) => onChange({ angularVelLimit: parseFloat(e.target.value) || 0 })}
-          fullWidth
-          sx={{ mt: 2 }}
-        />
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns:
+              state.mode === 'line'
+                ? 'repeat(3, minmax(0, 1fr))'
+                : state.mode === 'circle'
+                  ? 'repeat(2, minmax(0, 1fr))'
+                  : '1fr',
+            gap: 1.5,
+            mt: 2,
+            alignItems: 'center',
+          }}
+        >
+          <FormControl fullWidth size="small">
+            <InputLabel>Mode</InputLabel>
+            <Select
+              value={state.mode}
+              label="Mode"
+              onChange={(e: SelectChangeEvent<string>) => {
+                const newMode = e.target.value;
+                const patch: Partial<WaypointFollowerState> = { mode: newMode };
 
-        <FormControl fullWidth sx={{ mt: 2 }}>
-          <InputLabel>Mode</InputLabel>
-          <Select
-            value={state.mode}
-            onChange={(e: SelectChangeEvent<string>) => {
-              const newMode = e.target.value;
-              const patch: Partial<WaypointFollowerState> = { mode: newMode };
-              if (newMode === 'waypoints' && !state.waypoints) patch.waypoints = [];
-              else if (newMode === 'line' && !state.line) patch.line = { direction: 0, length: 0 };
-              else if (newMode === 'circle' && !state.circle) patch.circle = { radius: 0 };
-              onChange(patch);
-            }}
-          >
-            <MenuItem value=""><em>None</em></MenuItem>
-            <MenuItem value="waypoints">Waypoints</MenuItem>
-            <MenuItem value="line">Line</MenuItem>
-            <MenuItem value="circle">Circle</MenuItem>
-          </Select>
-        </FormControl>
+                if (newMode === 'waypoints' && !state.waypoints)
+                  patch.waypoints = [];
+                else if (newMode === 'line' && !state.line)
+                  patch.line = { direction: 0, length: 0 };
+                else if (newMode === 'circle' && !state.circle)
+                  patch.circle = { radius: 0 };
+
+                onChange(patch);
+              }}
+            >
+              <MenuItem value=""><em>None</em></MenuItem>
+              <MenuItem value="waypoints">Waypoints</MenuItem>
+              <MenuItem value="line">Line</MenuItem>
+              <MenuItem value="circle">Circle</MenuItem>
+            </Select>
+          </FormControl>
+
+          {state.mode === 'line' && state.line && (
+            <>
+              <TextField
+                type="number"
+                size="small"
+                label="Direction (rad)"
+                value={state.line.direction}
+                onChange={(e) =>
+                  onChange({
+                    line: {
+                      ...state.line!,
+                      direction: parseFloat(e.target.value) || 0,
+                    },
+                  })
+                }
+                fullWidth
+              />
+
+              <TextField
+                type="number"
+                size="small"
+                label="Length (m)"
+                value={state.line.length}
+                onChange={(e) =>
+                  onChange({
+                    line: {
+                      ...state.line!,
+                      length: parseFloat(e.target.value) || 0,
+                    },
+                  })
+                }
+                fullWidth
+              />
+            </>
+          )}
+
+          {state.mode === 'circle' && state.circle && (
+            <TextField
+              type="number"
+              size="small"
+              label="Radius (m)"
+              value={state.circle.radius}
+              onChange={(e) =>
+                onChange({
+                  circle: { radius: parseFloat(e.target.value) || 0 },
+                })
+              }
+              fullWidth
+            />
+          )}
+        </Box>
 
         {state.mode === 'waypoints' && (
           <Box sx={{ mt: 2 }}>
@@ -177,44 +230,6 @@ export const VesselWaypointSection: React.FC<VesselWaypointSectionProps> = ({
                 </Button>
               )}
             </Box>
-          </Box>
-        )}
-
-        {state.mode === 'line' && state.line && (
-          <Box sx={{ mt: 2 }}>
-            <TextField
-              type="number"
-              label="Direction (Radians relative to East)"
-              value={state.line.direction}
-              onChange={(e) =>
-                onChange({ line: { ...state.line!, direction: parseFloat(e.target.value) || 0 } })
-              }
-              fullWidth
-              sx={{ mb: 2 }}
-            />
-            <TextField
-              type="number"
-              label="Length (m)"
-              value={state.line.length}
-              onChange={(e) =>
-                onChange({ line: { ...state.line!, length: parseFloat(e.target.value) || 0 } })
-              }
-              fullWidth
-            />
-          </Box>
-        )}
-
-        {state.mode === 'circle' && state.circle && (
-          <Box sx={{ mt: 2 }}>
-            <TextField
-              type="number"
-              label="Radius (m)"
-              value={state.circle.radius}
-              onChange={(e) =>
-                onChange({ circle: { radius: parseFloat(e.target.value) || 0 } })
-              }
-              fullWidth
-            />
           </Box>
         )}
       </Box>

@@ -92,7 +92,7 @@ export const ScenarioDashboard: React.FC = () => {
               variant="body2"
               style={{ color: 'white', fontSize: '1.5rem', fontWeight: 500 }}
             >
-              Click the + button to create your first scenario.
+              Click "Create a scenario" to get started.
             </Typography>
           </Box>
         ) : (
@@ -108,12 +108,23 @@ export const ScenarioDashboard: React.FC = () => {
 
       {/* FAB */}
       <Fab
+        variant="extended"
         color="primary"
-        aria-label="create scenario"
-        sx={{ position: 'fixed', bottom: 24, right: 24 }}
+        aria-label="Create a scenario"
+        sx={{
+          position: 'fixed',
+          bottom: 24,
+          right: 24,
+          px: 2,
+          gap: 1,
+          textTransform: 'none',
+          fontSize: '1rem',
+          fontWeight: 600,
+        }}
         onClick={() => setDialogOpen(true)}
       >
         <AddIcon />
+        Create a scenario
       </Fab>
 
       <CreateScenarioDialog

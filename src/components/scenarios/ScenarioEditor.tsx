@@ -133,6 +133,7 @@ export const ScenarioEditor: React.FC = () => {
             }}
             clickedLatLng={null}
             initialAgent={editingAgent}
+            existingNames={Array.from(agents.keys())}
             onEnterWaypointPickMode={(wps, loop, onDone) =>
               mapRef.current?.enterWaypointPickMode(wps, loop, onDone)
             }

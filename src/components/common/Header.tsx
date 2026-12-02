@@ -20,6 +20,7 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AppBar, Box, Button, Toolbar, Typography } from '@mui/material';
+import HelpButton from './HelpButton';
 
 interface HeaderProps {
   backgroundPrimaryColor?: string;
@@ -66,28 +67,49 @@ const Header: React.FC<HeaderProps> = ({
   ];
 
   return (
-    <AppBar position="sticky" style={{ backgroundColor: backgroundPrimaryColor, height: '64px' }}>
-      <Toolbar className="App-header">
+    <AppBar
+      position="sticky"
+      sx={{
+        backgroundColor: backgroundPrimaryColor,
+        height: '64px',
+      }}
+    >
+      <Toolbar
+        className="App-header"
+        sx={{
+          justifyContent: 'space-between',
+          minHeight: '64px',
+          height: '100%',
+        }}
+      >
         <Box
           sx={{
             display: 'flex',
-            justifyContent: 'space-between',
             alignItems: 'center',
             height: '100%',
-            gap: { xs: '8px', sm: '16px', md: '24px' },
+            gap: { xs: '4px', sm: '16px', md: '24px' },
           }}
         >
-          <Button onClick={() => goTo('/')} sx={{ color: textPrimaryColor, gap: '8px' }}>
+          <Button
+            onClick={() => goTo('/')}
+            sx={{ color: textPrimaryColor, gap: '8px' }}
+          >
             <Box
               component="img"
               src="/lotus.svg"
               alt="Lotus logo"
-              sx={{ height: 'clamp(14px, calc(1.3vw + 1rem), 28px)', width: 'auto' }}
+              sx={{
+                height: 'clamp(14px, calc(1.3vw + 1rem), 28px)',
+                width: 'auto',
+              }}
             />
             <Typography
               variant="h4"
-              style={{ fontWeight: '700', fontSize: 'clamp(14px, calc(1.3vw + 1rem),28px)' }}
-              sx={{ color: textPrimaryColor }}
+              sx={{
+                fontWeight: 700,
+                fontSize: 'clamp(14px, calc(1.3vw + 1rem), 28px)',
+                color: textPrimaryColor,
+              }}
             >
               {title}
             </Typography>
@@ -97,16 +119,17 @@ const Header: React.FC<HeaderProps> = ({
             <Button
               key={item.label}
               onClick={item.onClick}
-              style={{
-                fontWeight: '700',
+              sx={{
+                color: textPrimaryColor,
+                fontWeight: 700,
                 fontSize: 'clamp(8px, calc(0.8vw + 0.8rem), 18px)',
               }}
-              sx={{ color: textPrimaryColor }}
             >
               {item.label}
             </Button>
           ))}
         </Box>
+        <HelpButton />
       </Toolbar>
     </AppBar>
   );

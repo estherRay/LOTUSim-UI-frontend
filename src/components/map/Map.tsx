@@ -300,6 +300,7 @@ export const Map = forwardRef<MapHandle, MapProps>(({
             onAddVessel={addVessel}
             clickedLatLng={clickedLatLng}
             initialHeading={initialHeading}
+            existingNames={Array.from(VesselPosition.keys())}
             onEnterWaypointPickMode={handleEnterWaypointPickMode}
           />
         )}
