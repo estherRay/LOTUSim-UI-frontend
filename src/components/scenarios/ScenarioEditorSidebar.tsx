@@ -18,11 +18,13 @@ import {
   ListItem,
   ListItemText,
   Paper,
+  alpha,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import AddLocationAltIcon from '@mui/icons-material/AddLocationAlt';
 import { Agent, GeoPoint } from '../../types';
 
 interface Props {
@@ -113,14 +115,28 @@ export const ScenarioEditorSidebar: React.FC<Props> = ({
         <Typography variant="subtitle1" fontWeight="bold" mb={0.5}>
           Agents ({agents.size})
         </Typography>
-        <Typography variant="caption" color="text.secondary" display="block" mb={1}>
-          Right-click on the map to add a vessel
-        </Typography>
 
         {agents.size === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            No agents added yet.
-          </Typography>
+          <Box
+            role="note"
+            sx={{
+              p: 1.5,
+              borderRadius: 3,
+              border: '2px solid',
+              borderColor: 'primary.main',
+              bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1),
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
+              <AddLocationAltIcon color="primary" sx={{ fontSize: 18 }} />
+              <Typography variant="body2" fontWeight="bold" color="primary">
+                Add a vessel
+              </Typography>
+            </Box>
+            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+              Right-click on the map to place a vessel.
+            </Typography>
+          </Box>
         ) : (
           <List dense disablePadding>
             {Array.from(agents.entries()).map(([name, agent]) => (
