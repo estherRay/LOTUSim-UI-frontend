@@ -373,7 +373,7 @@ const SideBar: React.FC<SideBarProps> = ({
                       ) : (
                         sensors.map((s) => (
                           <Typography key={s.name} variant="caption" sx={{ display: 'block' }}>
-                            {s.name} ({s.type})
+                            {s.name}
                           </Typography>
                         ))
                       )}

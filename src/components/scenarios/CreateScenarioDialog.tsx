@@ -53,16 +53,6 @@ const getDefaults = (): ScenarioCreateParams => {
   };
 };
 
-// const EMPTY: ScenarioCreateParams = {
-//   name: '',
-//   description: '',
-//   author: '',
-//   timeOfDay: '',
-//   date: '',
-//   latitude: '',
-//   longitude: '',
-// };
-
 export const CreateScenarioDialog: React.FC<CreateScenarioDialogProps> = ({
   open,
   onClose,

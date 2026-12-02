@@ -23,7 +23,7 @@
  */
 
 import axios from 'axios';
-import { VesselPosition, MASCmd, Scenario, GeoPoint, Agent } from '../types';
+import { VesselPosition, MASCmd, Scenario, GeoPoint, Agent, SensorSummary, LotusimDefaults } from '../types';
 
 const DEFAULT_PORT = 5000;
 
@@ -76,6 +76,11 @@ interface GetScenarioResponse {
   scenarios: string[];
 }
 
+export interface ModelInfo { 
+  sensors: SensorSummary[];
+  powerProviders: PowerSummary[]
+}
+
 export const listScenarios = async (): Promise<string[]> => {
   try {
     const response = await axios.get<GetScenarioResponse>(
@@ -101,6 +106,12 @@ export interface CreateScenarioRequest {
   agents?: {
     [agentName: string]: Agent;
   };
+}
+
+interface PowerSummary {
+  name: string;
+  type: string;
+  details?: Record<string, string>;
 }
 
 interface RunningScenarioResponse {
@@ -366,6 +377,27 @@ export const getVesselPosition = async (
       `Error fetching position for vessel '${vesselName}' in instance '${instance}':`,
       error
     );
+    return null;
+  }
+};
+
+export const getDefaults = async (): Promise<LotusimDefaults | null> => {
+  try {
+    const { data } = await axios.get<LotusimDefaults>(`http://${currentIp}:${currentPort}/defaults`);
+    return data;
+  } catch (error) {
+    console.error('Error fetching the defaults:', error);
+    return null;
+  }
+};
+
+export const getModelInfo = async (modelName: string): Promise<ModelInfo | null> => {
+  try {
+    const { data } = await axios.get<ModelInfo>(
+      `http://${currentIp}:${currentPort}/model/${encodeURIComponent(modelName)}/info`);
+    return data;
+  } catch (error) {
+    console.error(`Error fetching info of model '${modelName}':`, error);
     return null;
   }
 };
