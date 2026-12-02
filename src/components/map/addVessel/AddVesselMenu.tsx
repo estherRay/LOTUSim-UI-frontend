@@ -66,6 +66,35 @@ const toNumber = (text: string) => {
 const NAME_TAKEN_MESSAGE = 'Vessel name already taken, choose something else';
 const normalizeName = (name: string) => name.trim().toLowerCase();
 
+// defaults
+const XDYN_WEBSOCKET = 'XDynWebsocket';
+const XDYN_DEFAULTS: Partial<Record<PhysicsMode, { uri: string; thrusters: { name: string }[] }>> = {
+  surface: { uri: '127.0.0.1:12345', thrusters: [{ name: 'propeller' }] },
+  underwater: { uri: '127.0.0.1:12346', thrusters: [{ name: 'propeller' }] },
+};
+// from LOTUSim's default physics
+const UNDERWATER_BELOW = -10;
+const AERIAL_ABOVE = 10;
+
+const domainFromAltitude = (altitude: number): DomainType =>
+  altitude < UNDERWATER_BELOW
+    ? DomainType.Underwater
+    : altitude > AERIAL_ABOVE
+      ? DomainType.Aerial
+      : DomainType.Surface;
+
+const domainLabel = (d: DomainType) => d.charAt(0) + d.slice(1).toLowerCase();
+
+// initial domain selection logic: if only one domain is enabled, use that; if multiple are enabled,
+// pick based on altitude; if none are enabled, default to Surface
+const pickInitDomain = (enabled: DomainType[], altitude: number, current?: DomainType): DomainType => {
+  if (enabled.length === 0) return current ?? DomainType.Surface;
+  if (enabled.length === 1) return enabled[0];
+  const expected = domainFromAltitude(altitude);
+  if (enabled.includes(expected)) return expected;
+  return current && enabled.includes(current) ? current : enabled[0];
+};
+
 const InputField = ({
   label,
   value,
@@ -237,6 +266,17 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
     .filter(([, enabled]) => enabled)
     .map(([mode]) => mode.charAt(0).toUpperCase() + mode.slice(1));
 
+  // error when the chosen initial state doesn't match the vessel altitude
+  const altitudeValue = toNumber(positionText.altitude);
+  const expectedInitDomain = domainFromAltitude(altitudeValue);
+  const initStateMismatch =
+    !!draft.physicsInterface &&
+    draft.physicsInterface.domains.length > 0 &&
+    draft.physicsInterface.initDomain !== expectedInitDomain;
+  const initStateError = initStateMismatch
+    ? `Initial state doesn't match the altitude (${altitudeValue})`
+    : undefined;
+
   const toDomainType = (mode: PhysicsMode) =>
     DomainType[mode.charAt(0).toUpperCase() + mode.slice(1) as keyof typeof DomainType];
 
@@ -300,6 +340,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
   };
 
   const handleModeChange = (mode: PhysicsMode, enabled: boolean) => {
+    const altitude = toNumber(positionText.altitude);
     setDraft((prev) => {
       const domainType = toDomainType(mode);
       const existing = prev.physicsInterface?.domains ?? [];
@@ -308,11 +349,11 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
           ? existing
           : [...existing, { domain: domainType, interfaceType: '', interfaceParams: { uri: '', thrusters: [] } }]
         : existing.filter((d) => d.domain !== domainType);
-      const currentInit = prev.physicsInterface?.initDomain;
-      const initDomain =
-        !enabled && currentInit === domainType
-          ? domains[0]?.domain ?? DomainType.Surface
-          : currentInit ?? domainType;
+      const initDomain = pickInitDomain(
+        domains.map((d) => d.domain),
+        altitude,
+        prev.physicsInterface?.initDomain
+      );
       return { ...prev, physicsInterface: { initDomain, domains } };
     });
   };
@@ -328,10 +369,24 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
       const idx = domains.findIndex((d) => d.domain === domainType);
       if (idx < 0) return prev;
       const existing = domains[idx];
-      domains[idx] =
-        field === 'interfaceType'
-          ? { ...existing, interfaceType: value as string }
-          : { ...existing, interfaceParams: { ...existing.interfaceParams, [field]: value } };
+      if (field === 'interfaceType') {
+        const interfaceType = value as string;
+        const defaults = interfaceType === XDYN_WEBSOCKET ? XDYN_DEFAULTS[mode] : undefined;
+        const params = existing.interfaceParams;
+        domains[idx] = {
+          ...existing,
+          interfaceType,
+          interfaceParams: defaults // only if not filled
+            ? {
+                ...params,
+                uri: params.uri || defaults.uri,
+                thrusters: params.thrusters.every((t) => !t.name.trim()) ? defaults.thrusters : params.thrusters,
+              }
+            : params,
+        };
+      } else {
+        domains[idx] = { ...existing, interfaceParams: { ...existing.interfaceParams, [field]: value } };
+      }
       return { ...prev, physicsInterface: { ...prev.physicsInterface!, domains } };
     });
   };
@@ -453,6 +508,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
               initState={initState}
               onInitStateChange={handleInitStateChange}
               initStateOptions={initStateOptions}
+              initStateError={initStateError}
             />
           </Box>
           <Box sx={{ flex: 2, minWidth: 0 }}>
@@ -468,7 +524,13 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
         </FormGroup>
 
         <Box display="flex" gap={2} mt={4}>
-          <Button variant="contained" color="primary" onClick={handleAddVessel} disabled={nameTaken} sx={{ flex: 1 }}>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={handleAddVessel}
+            disabled={nameTaken || !!initStateError}
+            sx={{ flex: 1 }}
+          >
             {initialAgent ? 'Save Changes' : 'Add Vessel'}
           </Button>
           <Button variant="outlined" color="secondary" onClick={onClose} sx={{ flex: 1 }}>

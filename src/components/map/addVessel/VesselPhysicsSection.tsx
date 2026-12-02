@@ -14,6 +14,7 @@ import {
   Checkbox,
   TextField,
   FormControl,
+  FormHelperText,
   InputLabel,
   Select,
   MenuItem,
@@ -35,6 +36,7 @@ interface VesselPhysicsSectionProps {
   initState: string;
   onInitStateChange: (v: string) => void;
   initStateOptions: string[];
+  initStateError?: string;
 }
 
 export const VesselPhysicsSection: React.FC<VesselPhysicsSectionProps> = ({
@@ -47,6 +49,7 @@ export const VesselPhysicsSection: React.FC<VesselPhysicsSectionProps> = ({
   initState,
   onInitStateChange,
   initStateOptions,
+  initStateError,
 }) => (
   <Box sx={{ border: '1px solid #ccc', borderRadius: 2, p: 2, mb: 2 }}>
     <FormControlLabel
@@ -73,6 +76,7 @@ export const VesselPhysicsSection: React.FC<VesselPhysicsSectionProps> = ({
                 <FormControl fullWidth sx={{ mt: 2 }}>
                   <InputLabel>Interface Type</InputLabel>
                   <Select
+                    label="Interface Type"
                     value={config[mode].interfaceType}
                     onChange={(e: SelectChangeEvent<string>) =>
                       onConfigChange(mode, 'interfaceType', e.target.value)
@@ -108,7 +112,7 @@ export const VesselPhysicsSection: React.FC<VesselPhysicsSectionProps> = ({
             )}
           </Box>
         ))}
-        <FormControl fullWidth sx={{ mt: 2 }}>
+        <FormControl fullWidth sx={{ mt: 2 }} error={!!initStateError}>
           <InputLabel>Initial State</InputLabel>
           <Select
             label="Initial State"
@@ -120,6 +124,7 @@ export const VesselPhysicsSection: React.FC<VesselPhysicsSectionProps> = ({
               <MenuItem key={state} value={state}>{state}</MenuItem>
             ))}
           </Select>
+          {initStateError && <FormHelperText>{initStateError}</FormHelperText>}
         </FormControl>
       </>
     )}
