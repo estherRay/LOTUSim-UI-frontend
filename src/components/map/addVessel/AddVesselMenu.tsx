@@ -423,8 +423,8 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
     const errors: { model?: string; vesselName?: string } = {};
     if (!draft.model) errors.model = 'Model is required';
     if (!draft.name.trim()) errors.vesselName = 'Vessel name is required';
-    if (initStateError || sensorsError) return;
     if (Object.keys(errors).length > 0) { setFormErrors(errors); return; }
+    if (initStateError || sensorsError) return;
     setFormErrors({});
     onAddVessel(
       new Agent({
