@@ -27,6 +27,12 @@ import { IconButton } from '@mui/material';
 import Grid from '@mui/material/Grid2';
 import { WaypointFollowerState } from './generateLotusParamXML';
 
+export const WAYPOINT_DEFAULTS = {
+  linearAccelLimit: 0.5, // m/s²
+  angularAccelLimit: 0.1, // rad/s²
+  angularVelLimit: 0.3, // rad/s (about 17°/s)
+};
+
 interface VesselWaypointSectionProps {
   state: WaypointFollowerState | undefined;
   onChange: (patch: Partial<WaypointFollowerState>) => void;

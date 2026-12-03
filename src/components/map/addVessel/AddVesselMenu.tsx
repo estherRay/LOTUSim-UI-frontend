@@ -36,8 +36,8 @@ import {
 import { listModels } from '../../../services/api';
 import { PhysicsMode, PhysicsModeConfig, PhysicsConfig, PhysicsModes } from './generateLotusParamXML';
 import { VesselRenderingSection } from './VesselRenderingSection';
-import { VesselPhysicsSection } from './VesselPhysicsSection';
-import { VesselWaypointSection } from './VesselWaypointSection';
+import { VesselPhysicsSection, XDYN_WEBSOCKET, XDYN_DEFAULTS, UNDERWATER_BELOW, AERIAL_ABOVE } from './VesselPhysicsSection';
+import { VesselWaypointSection, WAYPOINT_DEFAULTS } from './VesselWaypointSection';
 
 type AgentDraft = {
   name: string;
@@ -66,16 +66,6 @@ const toNumber = (text: string) => {
 const NAME_TAKEN_MESSAGE = 'Vessel name already taken, choose something else';
 const normalizeName = (name: string) => name.trim().toLowerCase();
 
-// defaults
-const XDYN_WEBSOCKET = 'XDynWebsocket';
-const XDYN_DEFAULTS: Partial<Record<PhysicsMode, { uri: string; thrusters: { name: string }[] }>> = {
-  surface: { uri: '127.0.0.1:12345', thrusters: [{ name: 'propeller' }] },
-  underwater: { uri: '127.0.0.1:12346', thrusters: [{ name: 'propeller' }] },
-};
-// from LOTUSim's default physics
-const UNDERWATER_BELOW = -10;
-const AERIAL_ABOVE = 10;
-
 const domainFromAltitude = (altitude: number): DomainType =>
   altitude < UNDERWATER_BELOW
     ? DomainType.Underwater
@@ -93,12 +83,6 @@ const pickInitDomain = (enabled: DomainType[], altitude: number, current?: Domai
   const expected = domainFromAltitude(altitude);
   if (enabled.includes(expected)) return expected;
   return current && enabled.includes(current) ? current : enabled[0];
-};
-
-const WAYPOINT_DEFAULTS = {
-  linearAccelLimit: 0.5, // m/s²
-  angularAccelLimit: 0.1, // rad/s²
-  angularVelLimit: 0.3, // rad/s (about 17°/s)
 };
 
 const InputField = ({
@@ -227,7 +211,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
     latitude: String(initialPosition.latitude ?? 0),
     longitude: String(initialPosition.longitude ?? 0),
     altitude: String(initialPosition.altitude ?? 0),
-    heading: String(initialHeadingValue ?? 0),
+    heading: String(roundToMaxDecimals(initialHeadingValue ?? 0)),
   }));
 
   useEffect(() => {
