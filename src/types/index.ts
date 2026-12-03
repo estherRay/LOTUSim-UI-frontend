@@ -180,6 +180,7 @@ export class Agent {
   physicsInterface?: PhysicsInterface;
   renderInterface?: RenderInterface;
   waypointInterface?: WaypointFollowerInterface;
+  sensors?: VesselSensor[];
 
   constructor(data: {
     name: string;
@@ -189,6 +190,7 @@ export class Agent {
     physicsInterface?: PhysicsInterface;
     renderInterface?: RenderInterface;
     waypointInterface?: WaypointFollowerInterface;
+    sensors?: VesselSensor[];
   }) {
     this.name = data.name;
     this.model = data.model;
@@ -197,6 +199,7 @@ export class Agent {
     this.physicsInterface = data.physicsInterface;
     this.renderInterface = data.renderInterface;
     this.waypointInterface = data.waypointInterface;
+    this.sensors = data.sensors;
   }
 
   static from(data: {
@@ -207,6 +210,7 @@ export class Agent {
     physicsInterface?: PhysicsInterface;
     renderInterface?: RenderInterface;
     waypointInterface?: WaypointFollowerInterface;
+    sensors?: VesselSensor[];
   }): Agent {
     return new Agent(data);
   }
@@ -295,4 +299,23 @@ export interface Scenario {
   timeOfDay: string;
   date: string;
   referencePosition: GeoPoint;
+}
+
+export interface SensorNoise { mean: number; stddev: number }
+
+export interface VesselSensor {
+  name: string;
+  type: string;
+  alwaysOn?: boolean;
+  updateRate?: number;
+  pose?: number[]; // x y z roll pitch yaw
+  noise?: Record<string, SensorNoise>;
+  params?: Record<string, number>;
+}
+
+export interface SensorParamDef { key: string; label: string; unit?: string; default: number }
+export interface SensorNoiseGroupDef { key: string; label: string; mean: number; stddev: number }
+export interface SensorTypeDef {
+  type: string; label: string; defaultUpdateRate: number;
+  params: SensorParamDef[]; noise?: SensorNoiseGroupDef[];
 }

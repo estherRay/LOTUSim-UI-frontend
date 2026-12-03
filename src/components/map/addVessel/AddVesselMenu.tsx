@@ -32,12 +32,14 @@ import {
   PhysicsInterface,
   RenderInterface,
   WaypointFollowerInterface,
+  SensorTypeDef,
 } from '../../../types';
-import { listModels } from '../../../services/api';
+import { listModels, listModelSensors, listSensorCatalog } from '../../../services/api';
 import { PhysicsMode, PhysicsModeConfig, PhysicsConfig, PhysicsModes } from './generateLotusParamXML';
 import { VesselRenderingSection } from './VesselRenderingSection';
 import { VesselPhysicsSection, XDYN_WEBSOCKET, XDYN_DEFAULTS, UNDERWATER_BELOW, AERIAL_ABOVE } from './VesselPhysicsSection';
 import { VesselWaypointSection, WAYPOINT_DEFAULTS } from './VesselWaypointSection';
+import { VesselSensorsSection, DraftSensor, getSensorsError } from './VesselSensorsSection';
 
 type AgentDraft = {
   name: string;
@@ -47,6 +49,7 @@ type AgentDraft = {
   physicsInterface?: PhysicsInterface;
   renderInterface?: RenderInterface;
   waypointInterface?: WaypointFollowerInterface;
+  sensors: DraftSensor[];
 };
 
 type PositionField = keyof GeoPoint | 'heading';
@@ -188,6 +191,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
 }) => {
   const [formErrors, setFormErrors] = useState<{ model?: string; vesselName?: string }>({});
   const [modelList, setModelList] = useState<string[]>([]);
+  const [sensorCatalog, setSensorCatalog] = useState<SensorTypeDef[]>([]);
 
   const initialPosition: GeoPoint = initialAgent?.position ?? {
     latitude: clickedLatLng ? roundToMaxDecimals(clickedLatLng.lat) : 0,
@@ -205,6 +209,9 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
     physicsInterface: initialAgent?.physicsInterface,
     renderInterface: initialAgent?.renderInterface,
     waypointInterface: initialAgent?.waypointInterface,
+    sensors: (initialAgent?.sensors ?? []).map((s) =>
+      s.alwaysOn === false && s.updateRate === undefined ? { ...s, fromModel: true } : s
+    ),
   }));
 
   const [positionText, setPositionText] = useState<PositionText>(() => ({
@@ -219,6 +226,27 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
       .then(setModelList)
       .catch((err) => console.error('Error fetching models:', err));
   }, []);
+
+  useEffect(() => {
+    listSensorCatalog().then(setSensorCatalog);
+  }, []);
+
+  useEffect(() => {
+    if (!draft.model) return;
+    let cancelled = false;
+    listModelSensors(draft.model).then((modelSensors) => {
+      if (cancelled || !modelSensors) return;
+      setDraft((prev) => {
+        const added = prev.sensors.filter((s) => !s.fromModel);
+        const wasOn = new Map(prev.sensors.filter((s) => s.fromModel).map((s) => [s.name, s.alwaysOn !== false]));
+        const fromModel: DraftSensor[] = modelSensors.map((m) => ({
+          name: m.name, type: m.type, fromModel: true, alwaysOn: wasOn.get(m.name) ?? true,
+        }));
+        return { ...prev, sensors: [...fromModel, ...added] };
+      });
+    });
+    return () => { cancelled = true; };
+  }, [draft.model]);
 
   // check name not taken
   const takenNames = new Set(
@@ -266,6 +294,8 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
   const initStateError = initStateMismatch
     ? `Initial state doesn't match the altitude (${altitudeValue})`
     : undefined;
+
+  const sensorsError = getSensorsError(draft.sensors);
 
   const toDomainType = (mode: PhysicsMode) =>
     DomainType[mode.charAt(0).toUpperCase() + mode.slice(1) as keyof typeof DomainType];
@@ -393,6 +423,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
     const errors: { model?: string; vesselName?: string } = {};
     if (!draft.model) errors.model = 'Model is required';
     if (!draft.name.trim()) errors.vesselName = 'Vessel name is required';
+    if (initStateError || sensorsError) return;
     if (Object.keys(errors).length > 0) { setFormErrors(errors); return; }
     setFormErrors({});
     onAddVessel(
@@ -405,6 +436,12 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
           altitude: toNumber(positionText.altitude),
         },
         heading: toNumber(positionText.heading),
+        sensors: (() => {
+          const saved = draft.sensors
+            .filter((s) => !s.fromModel || s.alwaysOn === false)
+            .map(({ fromModel, ...s }) => (fromModel ? { name: s.name, type: s.type, alwaysOn: false } : s));
+          return saved.length ? saved : undefined;
+        })(),
       })
     );
     onClose();
@@ -511,12 +548,21 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
           </Box>
         </FormGroup>
 
+        <Typography variant="h6" fontWeight="bold" mt={1} mb={1}>
+          Vessel Sensors
+        </Typography>
+        <VesselSensorsSection
+          sensors={draft.sensors}
+          onChange={(sensors) => setDraft((prev) => ({ ...prev, sensors }))}
+          catalog={sensorCatalog}
+        />
+
         <Box display="flex" gap={2} mt={4}>
           <Button
             variant="contained"
             color="primary"
             onClick={handleAddVessel}
-            disabled={nameTaken || !!initStateError}
+            disabled={nameTaken || !!initStateError || !!sensorsError}
             sx={{ flex: 1 }}
           >
             {initialAgent ? 'Save Changes' : 'Add Vessel'}
