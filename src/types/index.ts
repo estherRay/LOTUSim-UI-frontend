@@ -19,6 +19,8 @@
  *
  */
 
+import { buildSensorsXml } from './sensorsXml';
+
 export interface GeoPoint {
   latitude: number;
   longitude: number;
@@ -182,6 +184,7 @@ export class Agent {
   renderInterface?: RenderInterface;
   waypointInterface?: WaypointFollowerInterface;
   sensors?: VesselSensor[];
+  powerSources?: VesselPower[];
 
   constructor(data: {
     name: string;
@@ -192,6 +195,7 @@ export class Agent {
     renderInterface?: RenderInterface;
     waypointInterface?: WaypointFollowerInterface;
     sensors?: VesselSensor[];
+    powerSources?: VesselPower[];
   }) {
     this.name = data.name;
     this.model = data.model;
@@ -212,6 +216,7 @@ export class Agent {
     renderInterface?: RenderInterface;
     waypointInterface?: WaypointFollowerInterface;
     sensors?: VesselSensor[];
+    powerSources?: VesselPower[];
   }): Agent {
     return new Agent(data);
   }
@@ -279,8 +284,9 @@ export class Agent {
         ${follower}
       </waypoint_follower>`;
     }
+    const sensorsPart = buildSensorsXml(this.sensors);
 
-    return `<lotus_param>${renderPart}${physicsPart}${waypointPart}</lotus_param>`
+    return `<lotus_param>${renderPart}${physicsPart}${waypointPart}${sensorsPart}</lotus_param>`
       .replace(/[\n\r\t]/g, '')
       .replace(/\s{2,}/g, ' ')
       .replace(/>\s+</g, '><')
@@ -319,4 +325,10 @@ export interface SensorNoiseGroupDef { key: string; label: string; mean: number;
 export interface SensorTypeDef {
   type: string; label: string; defaultUpdateRate: number;
   params: SensorParamDef[]; noise?: SensorNoiseGroupDef[];
+}
+
+export interface VesselPower {
+  name: string;
+  type: string;
+  params?: Record<string, number>;
 }

@@ -9,12 +9,10 @@
  */
 import { VesselSensor } from '../../../types';
 
-// Kept out of VesselSensorsSection.tsx so that file only exports a component (Fast Refresh).
-
 /** A sensor in the dialog. `fromModel` sensors already exist in the model's SDF. */
 export type DraftSensor = VesselSensor & {
   fromModel?: boolean;
-  /** Read-only values found in the model's SDF (only for `fromModel` sensors). */
+  // read-only values found in the model's SDF (only for `fromModel` sensors).
   details?: Record<string, string>;
 };
 
