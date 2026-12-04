@@ -39,7 +39,8 @@ import { PhysicsMode, PhysicsModeConfig, PhysicsConfig, PhysicsModes } from './g
 import { VesselRenderingSection } from './VesselRenderingSection';
 import { VesselPhysicsSection, XDYN_WEBSOCKET, XDYN_DEFAULTS, UNDERWATER_BELOW, AERIAL_ABOVE } from './VesselPhysicsSection';
 import { VesselWaypointSection, WAYPOINT_DEFAULTS } from './VesselWaypointSection';
-import { VesselSensorsSection, DraftSensor, getSensorsError } from './VesselSensorsSection';
+import { VesselSensorsSection } from './VesselSensorsSection';
+import { DraftSensor, getSensorsError } from './sensorUtils';
 
 type AgentDraft = {
   name: string;
@@ -240,7 +241,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
         const added = prev.sensors.filter((s) => !s.fromModel);
         const wasOn = new Map(prev.sensors.filter((s) => s.fromModel).map((s) => [s.name, s.alwaysOn !== false]));
         const fromModel: DraftSensor[] = modelSensors.map((m) => ({
-          name: m.name, type: m.type, fromModel: true, alwaysOn: wasOn.get(m.name) ?? true,
+          name: m.name, type: m.type, fromModel: true, alwaysOn: wasOn.get(m.name) ?? true, details: m.details,
         }));
         return { ...prev, sensors: [...fromModel, ...added] };
       });

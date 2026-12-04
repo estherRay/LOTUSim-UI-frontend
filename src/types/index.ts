@@ -28,6 +28,7 @@ export interface GeoPoint {
 export interface SensorSummary {
   name: string;
   type: string;
+  details?: Record<string, string>;
 }
 
 export interface PowerProviderStatus {

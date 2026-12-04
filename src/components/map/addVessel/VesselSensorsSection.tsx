@@ -27,9 +27,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DeleteIcon from '@mui/icons-material/Delete';
 import UndoIcon from '@mui/icons-material/Undo';
 import { SensorTypeDef, VesselSensor } from '../../../types';
-
-// `fromModel` sensors already exist in the model's SDF
-export type DraftSensor = VesselSensor & { fromModel?: boolean };
+import { DraftSensor, normalizeSensorName, sensorNameError } from './sensorUtils';
 
 const POSE_FIELDS = [
   { label: 'X (m)' },
@@ -41,22 +39,10 @@ const POSE_FIELDS = [
 ];
 const DEFAULT_POSE = [0, 0, 0, 0, 0, 0];
 
-const normalize = (name: string) => name.trim().toLowerCase();
-
-const nameError = (sensor: DraftSensor, all: DraftSensor[]): string | undefined => {
-  if (!sensor.name.trim()) return 'Name is required';
-  const count = all.filter((s) => normalize(s.name) === normalize(sensor.name)).length;
-  return count > 1 ? 'Sensor name already used' : undefined;
-};
-
-// msg to show/block saving when a sensor name is empty or duplicated
-export const getSensorsError = (sensors: DraftSensor[]): string | undefined =>
-  sensors.some((s) => nameError(s, sensors)) ? 'Sensor names must be unique' : undefined;
-
 const uniqueName = (base: string, sensors: DraftSensor[]) => {
   let candidate = base;
   let i = 2;
-  while (sensors.some((s) => normalize(s.name) === normalize(candidate))) {
+  while (sensors.some((s) => normalizeSensorName(s.name) === normalizeSensorName(candidate))) {
     candidate = `${base}_${i++}`;
   }
   return candidate;
@@ -85,6 +71,7 @@ const NumField = ({
 
   useEffect(() => {
     if (parseFloat(text) !== value) setText(String(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   return (
@@ -127,34 +114,57 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
 
   const renderModelSensor = (sensor: DraftSensor, index: number) => {
     const disabled = sensor.alwaysOn === false;
+    const details = Object.entries(sensor.details ?? {});
     return (
-      <Box
+      <Accordion
         key={`model-${sensor.name}`}
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          p: 1,
-          mb: 1,
-          border: '1px solid',
-          borderColor: 'divider',
-          borderRadius: 1,
-          opacity: disabled ? 0.5 : 1,
-        }}
+        disableGutters
+        sx={{ mb: 1, opacity: disabled ? 0.6 : 1 }}
       >
-        <Typography noWrap sx={{ flexGrow: 1 }}>
-          {sensor.name}
-        </Typography>
-        <Chip size="small" label={sensor.type} />
-        <Chip size="small" variant="outlined" label={disabled ? 'turned off' : 'from model'} />
-        <IconButton
-          size="small"
-          title={disabled ? 'Turn this sensor back on' : 'Turn this sensor off for this vessel'}
-          onClick={() => update(index, { alwaysOn: disabled })}
-        >
-          {disabled ? <UndoIcon fontSize="small" /> : <DeleteIcon fontSize="small" />}
-        </IconButton>
-      </Box>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexGrow: 1, minWidth: 0 }}>
+            <Typography noWrap sx={{ flexGrow: 1 }}>
+              {sensor.name}
+            </Typography>
+            <Chip size="small" label={disabled ? 'turned off' : 'from model'} />
+            <IconButton
+              component="span"
+              size="small"
+              title={disabled ? 'Turn this sensor back on' : 'Turn this sensor off for this vessel'}
+              onClick={(e) => {
+                e.stopPropagation();
+                update(index, { alwaysOn: disabled });
+              }}
+            >
+              {disabled ? <UndoIcon fontSize="small" /> : <DeleteIcon fontSize="small" />}
+            </IconButton>
+          </Box>
+        </AccordionSummary>
+        <AccordionDetails>
+          {details.length > 0 && (
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: 'auto 1fr',
+                columnGap: 2,
+                rowGap: 0.5,
+                mb: 0,
+              }}
+            >
+              {details.map(([key, value]) => (
+                <React.Fragment key={key}>
+                  <Typography variant="body2" color="text.secondary">
+                    {key}
+                  </Typography>
+                  <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
+                    {value}
+                  </Typography>
+                </React.Fragment>
+              ))}
+            </Box>
+          )}
+        </AccordionDetails>
+      </Accordion>
     );
   };
 
@@ -169,6 +179,7 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
       update(index, {
         noise: { ...sensor.noise, [group]: { ...sensor.noise?.[group], [field]: v } } as VesselSensor['noise'],
       });
+    const error = sensorNameError(sensor, sensors);
 
     return (
       <Accordion key={`added-${index}`} disableGutters sx={{ mb: 1 }}>
@@ -177,8 +188,8 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
             <Typography noWrap sx={{ flexGrow: 1 }}>
               {sensor.name || '(unnamed)'}
             </Typography>
-            <Chip size="small" label={sensor.type} />
             <IconButton
+              component="span"
               size="small"
               color="error"
               title="Remove this sensor"
@@ -200,8 +211,8 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
                 fullWidth
                 value={sensor.name}
                 onChange={(e) => update(index, { name: e.target.value })}
-                error={!!nameError(sensor, sensors)}
-                helperText={nameError(sensor, sensors)}
+                error={!!error}
+                helperText={error}
               />
             </Grid>
             <Grid size={12}>
@@ -314,7 +325,7 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
           ))}
         </TextField>
         <FormHelperText>
-          Pick a type to add it. A vessel can have several sensors of the same type, with different names and poses.
+          A vessel can have several sensors of the same type, with different names and poses.
         </FormHelperText>
       </Box>
 
