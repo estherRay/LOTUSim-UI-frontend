@@ -34,13 +34,14 @@ import {
   WaypointFollowerInterface,
   SensorTypeDef,
 } from '../../../types';
-import { listModels, listModelSensors, listSensorCatalog } from '../../../services/api';
+import { listModelPower, listModels, listModelSensors, listSensorCatalog } from '../../../services/api';
 import { PhysicsMode, PhysicsModeConfig, PhysicsConfig, PhysicsModes } from './generateLotusParamXML';
 import { VesselRenderingSection } from './VesselRenderingSection';
 import { VesselPhysicsSection, XDYN_WEBSOCKET, XDYN_DEFAULTS, UNDERWATER_BELOW, AERIAL_ABOVE } from './VesselPhysicsSection';
 import { VesselWaypointSection, WAYPOINT_DEFAULTS } from './VesselWaypointSection';
+import { VesselPowerSection } from './VesselPowerSection';
+import { DraftPowerProvider, draftToPowerEntries, entriesToPowerDraft, getPowerError, hasActiveProvider } from './powerUtils';
 import { VesselSensorsSection } from './VesselSensorsSection';
-import { VesselPowerSection, DraftPowerProvider } from './VesselPowerSection';
 import { DraftSensor, getSensorsError, draftToEntries, entriesToDraft } from './sensorUtils';
 
 type AgentDraft = {
@@ -204,7 +205,9 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
 
   const initialHeadingValue = initialAgent?.heading ?? initialHeading;
 
-  const [powerProviders, setPowerProviders] = useState<DraftPowerProvider[]>([]);
+  const [powerProviders, setPowerProviders] = useState<DraftPowerProvider[]>(() => entriesToPowerDraft(initialAgent?.powerProviders));
+  const powerOn = hasActiveProvider(powerProviders);
+  const powerError = getPowerError(powerProviders);
 
   const [draft, setDraft] = useState<AgentDraft>(() => ({
     name: initialAgent?.name ?? '',
@@ -250,6 +253,22 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
     });
     return () => { cancelled = true; };
   }, [draft.model]);
+
+  useEffect(() => {
+  if (!draft.model) return;
+  let cancelled = false;
+  listModelPower(draft.model).then((model) => {
+    if (cancelled || !model) return;
+    setPowerProviders((prev) => {
+      const added = prev.filter((p) => !p.fromModel);
+      const wasOn = new Map(prev.filter((p) => p.fromModel).map((p) => [p.name, p.enabled !== false]));
+      const fromModel: DraftPowerProvider[] = model.map((m) => ({
+        name: m.name, type: m.type, fromModel: true, enabled: wasOn.get(m.name) ?? true, details: m.details }));
+      return [...fromModel, ...added];
+    });
+  });
+  return () => { cancelled = true; };
+}, [draft.model]);
 
   // check name not taken
   const takenNames = new Set(
@@ -427,9 +446,9 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
     if (!draft.model) errors.model = 'Model is required';
     if (!draft.name.trim()) errors.vesselName = 'Vessel name is required';
     if (Object.keys(errors).length > 0) { setFormErrors(errors); return; }
-    if (initStateError || sensorsError) return;
-    setFormErrors({});
-    const entries = draftToEntries(draft.sensors);
+    if (initStateError || sensorsError || powerError) return;
+    const entries = draftToEntries(draft.sensors, powerOn);
+    const powerEntries = draftToPowerEntries(powerProviders);
     onAddVessel(
       new Agent({
         ...draft,
@@ -441,6 +460,7 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
         },
         heading: toNumber(positionText.heading),
         sensors: entries.length ? entries : undefined,
+        powerProviders: powerEntries.length ? powerEntries : undefined
       })
     );
     onClose();
@@ -548,19 +568,21 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
         </FormGroup>
 
         <Typography variant="h6" fontWeight="bold" mt={1} mb={1}>
+          Vessel Power Providers
+        </Typography>
+        <VesselPowerSection
+          providers={powerProviders}
+          onChange={setPowerProviders}
+        />
+
+        <Typography variant="h6" fontWeight="bold" mt={1} mb={1}>
           Vessel Sensors
         </Typography>
         <VesselSensorsSection
           sensors={draft.sensors}
           onChange={(sensors) => setDraft((prev) => ({ ...prev, sensors }))}
           catalog={sensorCatalog}
-        />
-        <Typography variant="h6" fontWeight="bold" mt={1} mb={1}>
-          Vessel Power Providers
-        </Typography>
-        <VesselPowerSection
-          providers={powerProviders}
-          onChange={setPowerProviders}
+          powerEnabled={powerOn}
         />
 
         <Box display="flex" gap={2} mt={4}>

@@ -19,8 +19,6 @@
  *
  */
 
-import { buildSensorsXml } from './sensorsXml';
-
 export interface GeoPoint {
   latitude: number;
   longitude: number;
@@ -175,36 +173,6 @@ export interface WaypointFollowerInterface {
   circle?: { radius: number };
 }
 
-export interface DraftBattery {
-  name: string;
-  type: 'simple_battery';
-  fromModel?: false;
-  capacityAh: number;
-  initialSoc: number;
-  voltageMin: number;
-  voltageNominal: number;
-}
-
-export interface DraftGenerator {
-  name: string;
-  type: 'simple_generator' | 'rpm_generator';
-  fromModel?: false;
-  fuelType: string;
-  fuelCapacity: number;
-  fuelLevelStart: number;
-  ratedOutputW: number;
-  efficiency: number;
-  voltageNominal: number;
-  ratedRpm?: number;
-}
-
-export interface ModelPowerProvider {
-  name: string;
-  type: 'simple_battery' | 'simple_generator' | 'rpm_generator';
-  fromModel: true;
-  details?: Record<string, string | number>;
-}
-
 export class Agent {
   name: string;
   model: string;
@@ -235,6 +203,7 @@ export class Agent {
     this.renderInterface = data.renderInterface;
     this.waypointInterface = data.waypointInterface;
     this.sensors = data.sensors;
+    this.powerProviders = data.powerProviders;
   }
 
   static from(data: {
@@ -314,9 +283,45 @@ export class Agent {
         ${follower}
       </waypoint_follower>`;
     }
-    const sensorsPart = buildSensorsXml(this.sensors);
+    // Sensors and power providers: copied as plain data with the YAML key names
+    const tag = (name: string, value: unknown) => `<${name}>${esc(String(value))}</${name}>`;
+    const params = (p?: Record<string, number | boolean | string>) =>
+      Object.entries(p ?? {})
+        .map(([k, v]) => `<param key="${esc(k)}">${esc(String(v))}</param>`)
+        .join('');
 
-    return `<lotus_param>${renderPart}${physicsPart}${waypointPart}${sensorsPart}</lotus_param>`
+    let sensorsPart = '';
+    if (this.sensors?.length) {
+      sensorsPart = `<sensors>${this.sensors
+          .map((s) => {
+            let x = `<sensor name="${esc(s.name)}"${s.type ? ` type="${esc(s.type)}"` : ''}>`;
+            if (s.enabled !== undefined) x += tag('enabled', s.enabled);
+            if (s.always_on !== undefined) x += tag('always_on', s.always_on);
+            if (s.update_rate !== undefined) x += tag('update_rate', s.update_rate);
+            if (s.lidar_sensor) x += tag('lidar_sensor', s.lidar_sensor);
+            if (s.pose) x += tag('pose', s.pose.join(' '));
+            if (s.power) x += `<power>${tag('nominal_w', s.power.nominal_w)}${tag('priority', s.power.priority)}</power>`;
+            x += params(s.params);
+            for (const [group, n] of Object.entries(s.noise ?? {}))
+              x += `<noise group="${esc(group)}" mean="${esc(String(n.mean))}" stddev="${esc(String(n.stddev))}"/>`;
+            return x + '</sensor>';
+          })
+          .join('')}</sensors>`;
+    }
+    let powerPart = '';
+    if (this.powerProviders?.length) {
+      powerPart = `<power_providers>${this.powerProviders
+          .map(
+            (p) =>
+              `<provider name="${esc(p.name)}"${p.type ? ` type="${esc(p.type)}"` : ''}>` +
+              (p.enabled !== undefined ? tag('enabled', p.enabled) : '') +
+              params(p.params) +
+              '</provider>'
+          )
+          .join('')}</power_providers>`
+    }
+
+    return `<lotus_param>${renderPart}${physicsPart}${waypointPart}${sensorsPart}${powerPart}</lotus_param>`
       .replace(/[\n\r\t]/g, '')
       .replace(/\s{2,}/g, ' ')
       .replace(/>\s+</g, '><')
@@ -349,6 +354,7 @@ export interface VesselSensor {
   pose?: number[]; // x y z roll pitch yaw
   lidar_sensor?: string; // radar -> its lidar
   noise?: Record<string, SensorNoise>;
+  power?: SensorPower; // power requirements for this sensor
   params?: Record<string, number | boolean>;
 }
 
@@ -362,6 +368,8 @@ export interface SensorTypeDef {
 
 export interface VesselPowerProvider {
   name: string;
-  type: string;
-  params?: Record<string, number>;
+  type?: string;
+  enabled?: boolean;
+  params?: Record<string, number | string>;
 }
+export interface SensorPower { nominal_w: number; priority: number }

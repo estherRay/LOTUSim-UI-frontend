@@ -12,8 +12,10 @@ import { VesselSensor } from '../../../types';
 // kept out of VesselSensorsSection.tsx so that file only exports a component (for fast refresh)
 
 const DEFAULT_SUFFIX = '_lidar';
-export const normaliseSensorName = (name: string) => name.trim().toLowerCase();
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+
+export const DEFAULT_SENSOR_POWER = { nominal_w: 4.0, priority: 3 };
+export const normaliseSensorName = (name: string) => name.trim().toLowerCase();
 
 // the lidar a radar needs
 export interface DraftLidar {
@@ -49,13 +51,13 @@ export const sensorNameError = (sensor: DraftSensor, all: DraftSensor[]): string
     : undefined;
 };
 
-
 // message to show/block saving when a sensor name is empty/ duplicated
 export const getSensorsError = (sensors: DraftSensor[]): string | undefined =>
   sensors.some((s) => sensorNameError(s, sensors)) ? 'Sensor names must be valid and unique' : undefined;
 
 // sensors as they will be written to the vessel's SDF (lidars are added with radars)
-export const draftToEntries = (sensors: DraftSensor[]): VesselSensor[] => {
+// withPower = power section is enabled when a power provider is present
+export const draftToEntries = (sensors: DraftSensor[], withPower = false): VesselSensor[] => {
   const entries: VesselSensor[] = [];
   for (const s of sensors) {
     if (s.fromModel) {
@@ -73,6 +75,7 @@ export const draftToEntries = (sensors: DraftSensor[]): VesselSensor[] => {
     else if (s.lidar_sensor) entry.lidar_sensor = s.lidar_sensor;
     if (s.params && Object.keys(s.params).length > 0) entry.params = s.params;
     if (s.noise) entry.noise = s.noise;
+    if (withPower && s.power) entry.power = { ...s.power };
     entries.push(entry);
 
     if (s.lidar) {

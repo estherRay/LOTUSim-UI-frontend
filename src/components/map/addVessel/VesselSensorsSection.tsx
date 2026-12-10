@@ -26,8 +26,9 @@ import Grid from '@mui/material/Grid2';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DeleteIcon from '@mui/icons-material/Delete';
 import UndoIcon from '@mui/icons-material/Undo';
+import { NumField } from './NumField';
 import { SensorParamDef, SensorTypeDef, VesselSensor } from '../../../types';
-import { allSensorNames, DraftSensor, normaliseSensorName, sensorNameError } from './sensorUtils';
+import { allSensorNames, DEFAULT_SENSOR_POWER, DraftSensor, normaliseSensorName, sensorNameError } from './sensorUtils';
 
 const POSE_FIELDS = [
   { label: 'X (m)' },
@@ -74,51 +75,18 @@ const createSensor = (def: SensorTypeDef, existing: DraftSensor[]): DraftSensor 
   }),
 });
 
-const NUMBER_RE = /^-?\d*\.?\d*(e[-+]?\d*)?$/i;
-
-const NumField = ({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-}) => {
-  const [text, setText] = useState(String(value));
-
-  useEffect(() => {
-    if (parseFloat(text) !== value) setText(String(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
-
-  return (
-    <TextField
-      label={label}
-      size="small"
-      fullWidth
-      value={text}
-      onChange={(e) => {
-        const input = e.target.value;
-        if (!NUMBER_RE.test(input)) return;
-        setText(input);
-        const n = parseFloat(input);
-        if (!isNaN(n)) onChange(n);
-      }}
-    />
-  );
-};
-
 interface VesselSensorsSectionProps {
   sensors: DraftSensor[];
   onChange: (sensors: DraftSensor[]) => void;
   catalog: SensorTypeDef[];
+  powerEnabled?: boolean; // need at least 1 power provider
 }
 
 export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
   sensors,
   onChange,
   catalog,
+  powerEnabled = false,
 }) => {
   const update = (index: number, patch: Partial<DraftSensor>) =>
     onChange(sensors.map((s, i) => (i === index ? { ...s, ...patch } : s)));
@@ -145,7 +113,6 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
               {sensor.name}
             </Typography>
             <Chip size="small" label={disabled ? 'turned off' : 'from model'} />
-            {/* span: the summary is already a button, a nested <button> is invalid HTML */}
             <IconButton
               component="span"
               size="small"
@@ -160,14 +127,11 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
           </Box>
         </AccordionSummary>
         <AccordionDetails>
-          <Typography variant="caption" color="text.secondary" display="block" mb={1}>
-            Defined in the model file (read-only). Turning it off removes it from this vessel.
-          </Typography>
           {details.length > 0 && (
             <Box
               sx={{
                 display: 'grid',
-                gridTemplateColumns: 'auto 1fr',
+                gridTemplateColumns: 'auto 1fr auto 1fr',
                 columnGap: 2,
                 rowGap: 0.5,
                 mb: 0,
@@ -231,7 +195,7 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
         </AccordionSummary>
         <AccordionDetails>
           <Grid container spacing={2}>
-            <Grid size={12}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <TextField
                 label="Name"
                 size="small"
@@ -244,7 +208,7 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
                 }
               />
             </Grid>
-            <Grid size={12}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <NumField
                 label="Update rate (Hz)"
                 value={sensor.update_rate ?? def?.defaultUpdateRate ?? 1}
@@ -260,6 +224,54 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
                 <NumField label={f.label} value={pose[i] ?? 0} onChange={(v) => setPose(i, v)} />
               </Grid>
             ))}
+
+            <Grid size={12}>
+              <FormControlLabel
+                disabled={!powerEnabled}
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={!!sensor.power}
+                    onChange={(e) =>
+                      update(index, { power: e.target.checked ? { ...DEFAULT_SENSOR_POWER } : undefined })
+                    }
+                  />
+                }
+                label="Consumes power"
+              />
+              {!powerEnabled && <FormHelperText>Add a battery or a generator to use</FormHelperText>}
+            </Grid>
+            {sensor.power && (
+              <>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <NumField
+                    label="Nominal power (W)"
+                    value={sensor.power.nominal_w}
+                    disabled={!powerEnabled}
+                    onChange={(v) => update(index, { power: { ...sensor.power!, nominal_w: v } })}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <TextField
+                    select
+                    label="Priority"
+                    size="small"
+                    fullWidth
+                    disabled={!powerEnabled}
+                    value={sensor.power.priority}
+                    onChange={(e) => update(index, { power: { ...sensor.power!, priority: Number(e.target.value) } })}
+                    helperText="1 is critical, 4 is the least important and is shed first when energy runs out"
+                  >
+                    {[1, 2, 3, 4].map((p) => (
+                      <MenuItem key={p} value={p}>
+                        {p}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+              </>
+            )}
+
             {params.length > 0 && (
               <Grid size={12}>
                 <Typography variant="subtitle2">{def?.companion ? 'Radar' : 'Parameters'}</Typography>

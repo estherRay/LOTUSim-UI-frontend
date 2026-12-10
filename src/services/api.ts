@@ -103,6 +103,12 @@ export interface CreateScenarioRequest {
   };
 }
 
+interface PowerSummary {
+  name: string;
+  type: string;
+  details?: Record<string, string>;
+}
+
 interface RunningScenarioResponse {
   success: boolean;
   running: boolean;
@@ -370,6 +376,42 @@ export const getVesselPosition = async (
   }
 };
 
+export const listSensorCatalog = async (): Promise<SensorTypeDef[]> => {
+  try {
+    const response = await axios.get<{ sensors: SensorTypeDef[] }>(
+      `http://${currentIp}:${currentPort}/sensors/catalog`
+    );
+    return response.data.sensors;
+  } catch (error) {
+    console.error('Error fetching sensor catalog:', error);
+    return [];
+  }
+};
+
+/** sensors already defined in the model's SDF. Returns null on error so callers keep their state */
+export const listModelSensors = async (modelName: string): Promise<SensorSummary[] | null> => {
+  try {
+    const response = await axios.get<{ sensors: SensorSummary[] }>(
+      `http://${currentIp}:${currentPort}/model/${encodeURIComponent(modelName)}/sensors`
+    );
+    return response.data.sensors;
+  } catch (error) {
+    console.error(`Error fetching sensors of model '${modelName}':`, error);
+    return null;
+  }
+};
+
+export const listModelPower = async (modelName: string): Promise<PowerSummary[] | null> => {
+  try {
+    const response = await axios.get<{ providers: PowerSummary[] }>(
+      `http://${currentIp}:${currentPort}/model/${encodeURIComponent(modelName)}/power`);
+    return response.data.providers;
+  } catch (error) {
+    console.error(`Error fetching power providers of model '${modelName}':`, error);
+    return null;
+  }
+};
+
 /**
  * POST /instance/:instance/vessel
  * Sends a single MAS command to a vessel within an instance.
@@ -464,30 +506,5 @@ export const stopScenario = async (instance: string): Promise<boolean> => {
     console.error(`Error stopping scenario on instance '${instance}':`, error);
     const detail = error instanceof Error ? error.message : 'Unknown error';
     throw new Error(`Failed to stop scenario: ${detail}`);
-  }
-};
-
-export const listSensorCatalog = async (): Promise<SensorTypeDef[]> => {
-  try {
-    const response = await axios.get<{ sensors: SensorTypeDef[] }>(
-      `http://${currentIp}:${currentPort}/sensors/catalog`
-    );
-    return response.data.sensors;
-  } catch (error) {
-    console.error('Error fetching sensor catalog:', error);
-    return [];
-  }
-};
-
-/** sensors already defined in the model's SDF. Returns null on error so callers keep their state */
-export const listModelSensors = async (modelName: string): Promise<SensorSummary[] | null> => {
-  try {
-    const response = await axios.get<{ sensors: SensorSummary[] }>(
-      `http://${currentIp}:${currentPort}/model/${encodeURIComponent(modelName)}/sensors`
-    );
-    return response.data.sensors;
-  } catch (error) {
-    console.error(`Error fetching sensors of model '${modelName}':`, error);
-    return null;
   }
 };
