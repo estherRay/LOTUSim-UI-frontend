@@ -343,18 +343,21 @@ export interface SensorNoise { mean: number; stddev: number }
 export interface VesselSensor {
   name: string;
   type: string;
-  isOn?: boolean;
-  updateRate?: number;
+  enabled?: boolean; // false = remove this model sensor
+  always_on?: boolean;
+  update_rate?: number;
   pose?: number[]; // x y z roll pitch yaw
+  lidar_sensor?: string; // radar -> its lidar
   noise?: Record<string, SensorNoise>;
-  params?: Record<string, number>;
+  params?: Record<string, number | boolean>;
 }
 
-export interface SensorParamDef { key: string; label: string; unit?: string; default: number }
+export interface SensorParamDef { key: string; label: string; unit?: string; default: number | boolean; hidden?: boolean }
+export interface SensorCompanionDef { type: string; nameSuffix: string; label: string; defaultUpdateRate: number; params: SensorParamDef[] }
 export interface SensorNoiseGroupDef { key: string; label: string; mean: number; stddev: number }
 export interface SensorTypeDef {
   type: string; label: string; defaultUpdateRate: number;
-  params: SensorParamDef[]; noise?: SensorNoiseGroupDef[];
+  params: SensorParamDef[]; noise?: SensorNoiseGroupDef[]; companion?: SensorCompanionDef;
 }
 
 export interface VesselPowerProvider {

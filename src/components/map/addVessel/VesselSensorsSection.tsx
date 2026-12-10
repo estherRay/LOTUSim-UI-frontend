@@ -26,8 +26,8 @@ import Grid from '@mui/material/Grid2';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DeleteIcon from '@mui/icons-material/Delete';
 import UndoIcon from '@mui/icons-material/Undo';
-import { SensorTypeDef, VesselSensor } from '../../../types';
-import { DraftSensor, normalizeSensorName, sensorNameError } from './sensorUtils';
+import { SensorParamDef, SensorTypeDef, VesselSensor } from '../../../types';
+import { allSensorNames, DraftSensor, normaliseSensorName, sensorNameError } from './sensorUtils';
 
 const POSE_FIELDS = [
   { label: 'X (m)' },
@@ -39,21 +39,39 @@ const POSE_FIELDS = [
 ];
 const DEFAULT_POSE = [0, 0, 0, 0, 0, 0];
 
-const uniqueName = (base: string, sensors: DraftSensor[]) => {
+const defaults = (params: SensorParamDef[]) => Object.fromEntries(params.map((p) => [p.key, p.default]));
+const shown = (params: SensorParamDef[]) => params.filter((p) => !p.hidden && typeof p.default === 'number');
+const label = (p: SensorParamDef) => (p.unit ? `${p.label} (${p.unit})` : p.label);
+
+const uniqueName = (def: SensorTypeDef, sensors: DraftSensor[]) => {
+  const taken = new Set(sensors.flatMap(allSensorNames).map(normaliseSensorName));
+  const suffix = def.companion?.nameSuffix ?? '';
+  const base = `${def.type}_sensor`;
   let candidate = base;
   let i = 2;
-  while (sensors.some((s) => normalizeSensorName(s.name) === normalizeSensorName(candidate))) {
+  while (
+    taken.has(normaliseSensorName(candidate)) ||
+    (suffix && taken.has(normaliseSensorName(candidate + suffix)))
+  ) {
     candidate = `${base}_${i++}`;
   }
   return candidate;
 };
 
 const createSensor = (def: SensorTypeDef, existing: DraftSensor[]): DraftSensor => ({
-  name: uniqueName(`${def.type}_sensor`, existing),
+  name: uniqueName(def, existing),
   type: def.type,
-  updateRate: def.defaultUpdateRate,
+  update_rate: def.defaultUpdateRate,
   pose: [...DEFAULT_POSE],
-  params: Object.fromEntries(def.params.map((p) => [p.key, p.default])),
+  params: defaults(def.params),
+  ...(def.companion && {
+    lidar: {
+      type: def.companion.type,
+      nameSuffix: def.companion.nameSuffix,
+      update_rate: def.companion.defaultUpdateRate,
+      params: defaults(def.companion.params),
+    },
+  }),
 });
 
 const NUMBER_RE = /^-?\d*\.?\d*(e[-+]?\d*)?$/i;
@@ -113,7 +131,7 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
   };
 
   const renderModelSensor = (sensor: DraftSensor, index: number) => {
-    const disabled = sensor.isOn === false;
+    const disabled = sensor.enabled === false;
     const details = Object.entries(sensor.details ?? {});
     return (
       <Accordion
@@ -127,13 +145,14 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
               {sensor.name}
             </Typography>
             <Chip size="small" label={disabled ? 'turned off' : 'from model'} />
+            {/* span: the summary is already a button, a nested <button> is invalid HTML */}
             <IconButton
               component="span"
               size="small"
               title={disabled ? 'Turn this sensor back on' : 'Turn this sensor off for this vessel'}
               onClick={(e) => {
                 e.stopPropagation();
-                update(index, { isOn: disabled });
+                update(index, { enabled: disabled });
               }}
             >
               {disabled ? <UndoIcon fontSize="small" /> : <DeleteIcon fontSize="small" />}
@@ -141,6 +160,9 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
           </Box>
         </AccordionSummary>
         <AccordionDetails>
+          <Typography variant="caption" color="text.secondary" display="block" mb={1}>
+            Defined in the model file (read-only). Turning it off removes it from this vessel.
+          </Typography>
           {details.length > 0 && (
             <Box
               sx={{
@@ -175,11 +197,15 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
       update(index, { pose: pose.map((p, j) => (j === i ? v : p)) });
     const setParam = (key: string, v: number) =>
       update(index, { params: { ...sensor.params, [key]: v } });
+    const setLidarParam = (key: string, v: number) =>
+      update(index, { lidar: { ...sensor.lidar!, params: { ...sensor.lidar!.params, [key]: v } } });
     const setNoise = (group: string, field: 'mean' | 'stddev', v: number) =>
       update(index, {
         noise: { ...sensor.noise, [group]: { ...sensor.noise?.[group], [field]: v } } as VesselSensor['noise'],
       });
     const error = sensorNameError(sensor, sensors);
+    const params = def ? shown(def.params) : [];
+    const lidarParams = def?.companion ? shown(def.companion.params) : [];
 
     return (
       <Accordion key={`added-${index}`} disableGutters sx={{ mb: 1 }}>
@@ -188,6 +214,7 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
             <Typography noWrap sx={{ flexGrow: 1 }}>
               {sensor.name || '(unnamed)'}
             </Typography>
+            <Chip size="small" label={sensor.type} />
             <IconButton
               component="span"
               size="small"
@@ -212,14 +239,16 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
                 value={sensor.name}
                 onChange={(e) => update(index, { name: e.target.value })}
                 error={!!error}
-                helperText={error}
+                helperText={
+                  error ?? (sensor.lidar ? `Its lidar is named ${sensor.name + sensor.lidar.nameSuffix}` : undefined)
+                }
               />
             </Grid>
             <Grid size={12}>
               <NumField
                 label="Update rate (Hz)"
-                value={sensor.updateRate ?? def?.defaultUpdateRate ?? 1}
-                onChange={(v) => update(index, { updateRate: v })}
+                value={sensor.update_rate ?? def?.defaultUpdateRate ?? 1}
+                onChange={(v) => update(index, { update_rate: v })}
               />
             </Grid>
 
@@ -231,22 +260,43 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
                 <NumField label={f.label} value={pose[i] ?? 0} onChange={(v) => setPose(i, v)} />
               </Grid>
             ))}
-
-            {(def?.params.length ?? 0) > 0 && (
+            {params.length > 0 && (
               <Grid size={12}>
-                <Typography variant="subtitle2">Parameters</Typography>
+                <Typography variant="subtitle2">{def?.companion ? 'Radar' : 'Parameters'}</Typography>
               </Grid>
             )}
-            {def?.params.map((p) => (
+            {params.map((p) => (
               <Grid key={p.key} size={{ xs: 12, md: 6 }}>
                 <NumField
-                  label={p.unit ? `${p.label} (${p.unit})` : p.label}
-                  value={sensor.params?.[p.key] ?? p.default}
+                  label={label(p)}
+                  value={Number(sensor.params?.[p.key] ?? p.default)}
                   onChange={(v) => setParam(p.key, v)}
                 />
               </Grid>
             ))}
-
+            {def?.companion && sensor.lidar && (
+              <>
+                <Grid size={12}>
+                  <Typography variant="subtitle2">{def.companion.label}</Typography>
+                </Grid>
+                {lidarParams.map((p) => (
+                  <Grid key={p.key} size={{ xs: 12, md: 6 }}>
+                    <NumField
+                      label={label(p)}
+                      value={Number(sensor.lidar!.params[p.key] ?? p.default)}
+                      onChange={(v) => setLidarParam(p.key, v)}
+                    />
+                  </Grid>
+                ))}
+              </>
+            )}
+            {sensor.lidar_sensor && !sensor.lidar && (
+              <Grid size={12}>
+                <Typography variant="caption" color="text.secondary">
+                  Reads the lidar &quot;{sensor.lidar_sensor}&quot;.
+                </Typography>
+              </Grid>
+            )}
             {def?.noise && (
               <>
                 <Grid size={12}>
@@ -325,14 +375,14 @@ export const VesselSensorsSection: React.FC<VesselSensorsSectionProps> = ({
           ))}
         </TextField>
         <FormHelperText>
-          A vessel can have several sensors of the same type, with different names and poses.
+          A vessel can have several sensors of the same type, with different names and poses
         </FormHelperText>
       </Box>
 
       <Box sx={{ flex: 2, minWidth: 0 }}>
         {sensors.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
-            No sensors.
+            No sensors
           </Typography>
         ) : (
           sensors.map((s, i) => (s.fromModel ? renderModelSensor(s, i) : renderAddedSensor(s, i)))
