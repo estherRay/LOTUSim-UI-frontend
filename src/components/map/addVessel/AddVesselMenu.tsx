@@ -34,7 +34,7 @@ import {
   WaypointFollowerInterface,
   SensorTypeDef,
 } from '../../../types';
-import { listModelPower, listModels, listModelSensors, listSensorCatalog } from '../../../services/api';
+import { getModelInfo, listModels, listSensorCatalog } from '../../../services/api';
 import { PhysicsMode, PhysicsModeConfig, PhysicsConfig, PhysicsModes } from './generateLotusParamXML';
 import { VesselRenderingSection } from './VesselRenderingSection';
 import { VesselPhysicsSection, XDYN_WEBSOCKET, XDYN_DEFAULTS, UNDERWATER_BELOW, AERIAL_ABOVE } from './VesselPhysicsSection';
@@ -240,35 +240,26 @@ export const AddVesselMenu: React.FC<AddVesselMenuProps> = ({
   useEffect(() => {
     if (!draft.model) return;
     let cancelled = false;
-    listModelSensors(draft.model).then((modelSensors) => {
-      if (cancelled || !modelSensors) return;
+    getModelInfo(draft.model).then((info) => {
+      if (cancelled || !info) return;
       setDraft((prev) => {
         const added = prev.sensors.filter((s) => !s.fromModel);
         const wasOn = new Map(prev.sensors.filter((s) => s.fromModel).map((s) => [s.name, s.enabled !== false]));
-        const fromModel: DraftSensor[] = modelSensors.map((m) => ({
+        const fromModel: DraftSensor[] = info.sensors.map((m) => ({
           name: m.name, type: m.type, fromModel: true, enabled: wasOn.get(m.name) ?? true, details: m.details,
         }));
         return { ...prev, sensors: [...fromModel, ...added] };
       });
+      setPowerProviders((prev) => {
+        const added = prev.filter((p) => !p.fromModel);
+        const wasOn = new Map(prev.filter((p) => p.fromModel).map((p) => [p.name, p.enabled !== false]));
+        const fromModel: DraftPowerProvider[] = info.powerProviders.map((m) => ({
+          name: m.name, type: m.type, fromModel: true, enabled: wasOn.get(m.name) ?? true, details: m.details }));
+        return [...fromModel, ...added];
+      });
     });
     return () => { cancelled = true; };
   }, [draft.model]);
-
-  useEffect(() => {
-  if (!draft.model) return;
-  let cancelled = false;
-  listModelPower(draft.model).then((model) => {
-    if (cancelled || !model) return;
-    setPowerProviders((prev) => {
-      const added = prev.filter((p) => !p.fromModel);
-      const wasOn = new Map(prev.filter((p) => p.fromModel).map((p) => [p.name, p.enabled !== false]));
-      const fromModel: DraftPowerProvider[] = model.map((m) => ({
-        name: m.name, type: m.type, fromModel: true, enabled: wasOn.get(m.name) ?? true, details: m.details }));
-      return [...fromModel, ...added];
-    });
-  });
-  return () => { cancelled = true; };
-}, [draft.model]);
 
   // check name not taken
   const takenNames = new Set(

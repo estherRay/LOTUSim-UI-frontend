@@ -76,6 +76,11 @@ interface GetScenarioResponse {
   scenarios: string[];
 }
 
+export interface ModelInfo { 
+  sensors: SensorSummary[];
+  powerProviders: PowerSummary[]
+}
+
 export const listScenarios = async (): Promise<string[]> => {
   try {
     const response = await axios.get<GetScenarioResponse>(
@@ -388,26 +393,13 @@ export const listSensorCatalog = async (): Promise<SensorTypeDef[]> => {
   }
 };
 
-/** sensors already defined in the model's SDF. Returns null on error so callers keep their state */
-export const listModelSensors = async (modelName: string): Promise<SensorSummary[] | null> => {
+export const getModelInfo = async (modelName: string): Promise<ModelInfo | null> => {
   try {
-    const response = await axios.get<{ sensors: SensorSummary[] }>(
-      `http://${currentIp}:${currentPort}/model/${encodeURIComponent(modelName)}/sensors`
-    );
-    return response.data.sensors;
+    const { data } = await axios.get<ModelInfo>(
+      `http://${currentIp}:${currentPort}/model/${encodeURIComponent(modelName)}/info`);
+    return data;
   } catch (error) {
-    console.error(`Error fetching sensors of model '${modelName}':`, error);
-    return null;
-  }
-};
-
-export const listModelPower = async (modelName: string): Promise<PowerSummary[] | null> => {
-  try {
-    const response = await axios.get<{ providers: PowerSummary[] }>(
-      `http://${currentIp}:${currentPort}/model/${encodeURIComponent(modelName)}/power`);
-    return response.data.providers;
-  } catch (error) {
-    console.error(`Error fetching power providers of model '${modelName}':`, error);
+    console.error(`Error fetching info of model '${modelName}':`, error);
     return null;
   }
 };
