@@ -134,7 +134,8 @@ export const VesselMarkerComponent: React.FC<{
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: '80px 1fr',
+            gridTemplateColumns: 'auto 1fr',
+            columnGap: '12px',
             rowGap: '4px',
             alignItems: 'baseline',
           }}
@@ -167,7 +168,7 @@ export const VesselMarkerComponent: React.FC<{
                 border: '1px solid red',
                 borderRadius: 4,
                 cursor: 'pointer',
-                padding: '2px 8px',
+                padding: '2px 2px',
               }}
             >
               Remove
