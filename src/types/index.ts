@@ -28,6 +28,7 @@ export interface GeoPoint {
 export interface SensorSummary {
   name: string;
   type: string;
+  details?: Record<string, string>;
 }
 
 export interface PowerProviderStatus {
@@ -180,6 +181,8 @@ export class Agent {
   physicsInterface?: PhysicsInterface;
   renderInterface?: RenderInterface;
   waypointInterface?: WaypointFollowerInterface;
+  sensors?: VesselSensor[];
+  powerProviders?: VesselPowerProvider[];
 
   constructor(data: {
     name: string;
@@ -189,6 +192,8 @@ export class Agent {
     physicsInterface?: PhysicsInterface;
     renderInterface?: RenderInterface;
     waypointInterface?: WaypointFollowerInterface;
+    sensors?: VesselSensor[];
+    powerProviders?: VesselPowerProvider[];
   }) {
     this.name = data.name;
     this.model = data.model;
@@ -197,6 +202,8 @@ export class Agent {
     this.physicsInterface = data.physicsInterface;
     this.renderInterface = data.renderInterface;
     this.waypointInterface = data.waypointInterface;
+    this.sensors = data.sensors;
+    this.powerProviders = data.powerProviders;
   }
 
   static from(data: {
@@ -207,6 +214,8 @@ export class Agent {
     physicsInterface?: PhysicsInterface;
     renderInterface?: RenderInterface;
     waypointInterface?: WaypointFollowerInterface;
+    sensors?: VesselSensor[];
+    powerProviders?: VesselPowerProvider[];
   }): Agent {
     return new Agent(data);
   }
@@ -274,8 +283,45 @@ export class Agent {
         ${follower}
       </waypoint_follower>`;
     }
+    // Sensors and power providers: copied as plain data with the YAML key names
+    const tag = (name: string, value: unknown) => `<${name}>${esc(String(value))}</${name}>`;
+    const params = (p?: Record<string, number | boolean | string>) =>
+      Object.entries(p ?? {})
+        .map(([k, v]) => `<param key="${esc(k)}">${esc(String(v))}</param>`)
+        .join('');
 
-    return `<lotus_param>${renderPart}${physicsPart}${waypointPart}</lotus_param>`
+    let sensorsPart = '';
+    if (this.sensors?.length) {
+      sensorsPart = `<sensors>${this.sensors
+          .map((s) => {
+            let x = `<sensor name="${esc(s.name)}"${s.type ? ` type="${esc(s.type)}"` : ''}>`;
+            if (s.enabled !== undefined) x += tag('enabled', s.enabled);
+            if (s.always_on !== undefined) x += tag('always_on', s.always_on);
+            if (s.update_rate !== undefined) x += tag('update_rate', s.update_rate);
+            if (s.lidar_sensor) x += tag('lidar_sensor', s.lidar_sensor);
+            if (s.pose) x += tag('pose', s.pose.join(' '));
+            if (s.power) x += `<power>${tag('nominal_w', s.power.nominal_w)}${tag('priority', s.power.priority)}</power>`;
+            x += params(s.params);
+            for (const [group, n] of Object.entries(s.noise ?? {}))
+              x += `<noise group="${esc(group)}" mean="${esc(String(n.mean))}" stddev="${esc(String(n.stddev))}"/>`;
+            return x + '</sensor>';
+          })
+          .join('')}</sensors>`;
+    }
+    let powerPart = '';
+    if (this.powerProviders?.length) {
+      powerPart = `<power_providers>${this.powerProviders
+          .map(
+            (p) =>
+              `<provider name="${esc(p.name)}"${p.type ? ` type="${esc(p.type)}"` : ''}>` +
+              (p.enabled !== undefined ? tag('enabled', p.enabled) : '') +
+              params(p.params) +
+              '</provider>'
+          )
+          .join('')}</power_providers>`
+    }
+
+    return `<lotus_param>${renderPart}${physicsPart}${waypointPart}${sensorsPart}${powerPart}</lotus_param>`
       .replace(/[\n\r\t]/g, '')
       .replace(/\s{2,}/g, ' ')
       .replace(/>\s+</g, '><')
@@ -296,3 +342,38 @@ export interface Scenario {
   date: string;
   referencePosition: GeoPoint;
 }
+
+export interface SensorNoise { mean: number; stddev: number }
+
+export interface VesselSensor {
+  name: string;
+  type: string;
+  enabled?: boolean; // false = remove this model sensor
+  always_on?: boolean;
+  update_rate?: number;
+  pose?: number[]; // x y z roll pitch yaw
+  lidar_sensor?: string; // radar -> its lidar
+  noise?: Record<string, SensorNoise>;
+  power?: SensorPower; // power requirements for this sensor
+  params?: Record<string, number | boolean>;
+}
+
+export interface SensorParamDef { key: string; label: string; unit?: string; default: number | boolean; hidden?: boolean }
+export interface SensorCompanionDef { type: string; nameSuffix: string; label: string; defaultUpdateRate: number; params: SensorParamDef[] }
+export interface SensorNoiseGroupDef { key: string; label: string; mean: number; stddev: number }
+export interface SensorTypeDef {
+  type: string; label: string; defaultUpdateRate: number;
+  params: SensorParamDef[]; noise?: SensorNoiseGroupDef[]; companion?: SensorCompanionDef;
+}
+
+export interface VesselPowerProvider {
+  name: string;
+  type?: string;
+  enabled?: boolean;
+  params?: Record<string, number | string>;
+}
+export interface SensorPower { nominal_w: number; priority: number }
+export interface PowerParamDef { key: string; label: string; unit?: string; default: number | string;
+  min?: number; max?: number; options?: { value: string; label: string }[] }
+export interface PowerTypeDef { type: string; label: string; params: PowerParamDef[] }
+export interface LotusimDefaults { sensors: SensorTypeDef[]; sensorPower: SensorPower; powerProviders: PowerTypeDef[] }
